@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+:root {
+  --ul-primary: #0f4c81;
+  --ul-primary-hover: #0b3b66;
+  --ul-accent: #0d9488;
+  --ul-surface: #ffffff;
+  --ul-bg: #f6f8fa;
+  --ul-border: #e2e8f0;
+  --ul-ink: #0f172a;
+  --ul-muted: #64748b;
+}
+
+body {
+  font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  background-color: var(--ul-bg);
+  color: var(--ul-ink);
+  margin: 0;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

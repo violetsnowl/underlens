@@ -3,13 +3,17 @@
 .env.local
 .env.*.local
 
-# Node / 前端 / Electron 构建产物与依赖
+# Node / 前端 / Tauri 构建产物与依赖
 node_modules/
 dist/
 dist-main/
 release/
 out/
 .vite/
+src-tauri/target/
+src-tauri/gen/
+*.jks
+keystore.properties
 *.log
 npm-debug.log*
 pnpm-debug.log*

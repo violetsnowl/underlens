@@ -23,8 +23,8 @@
 | [docs/PROJECT_CHARTER.md](./docs/PROJECT_CHARTER.md) | **已定稿 (v1.1)** | **项目立项总纲与工程基线**（项目总体方案、课程资料映射、原型与报告契约、683 条规则 DSL 文法、脏数据审计与体检报告真值基准） |
 | `docs/REQUIREMENT.md` | 规划中 | 需求规格说明书（对应课程交付物②：需求文档） |
 | `docs/DESIGN.md` | 规划中 | 系统架构、数据库 DDL 与接口设计文档（对应课程交付物③：系统设计文档） |
-| `docs/PLAN.md` | 规划中 | 里程碑与原子开发任务拆解 |
-| `docs/CHANGE_LOG.md` | **已启用** | 关键架构、规则脏数据清洗审计与功能变更日志 |
+| [docs/PLAN.md](./docs/PLAN.md) | **已制定** | 里程碑与原子开发任务拆解（Tauri 2 + React/TS + Rust SQLite） |
+| [docs/CHANGE_LOG.md](./docs/CHANGE_LOG.md) | **已启用** | 关键架构、规则脏数据清洗审计与功能变更日志 |
 
 ---
 
