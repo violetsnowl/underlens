@@ -6,6 +6,7 @@ import {
   Scale,
 } from 'lucide-react';
 import type {
+  CaseReviewUpdate,
   DiseaseTreeRecord,
   ProductRecord,
   RuleRecord,
@@ -32,15 +33,7 @@ interface AdminWorkspaceProps {
   onResetRulesSeed: () => Promise<void>;
   onSaveProduct: (product: ProductRecord) => Promise<void>;
   onDeleteProduct: (id: string) => Promise<void>;
-  onUpdateCaseReview: (params: {
-    caseId: number;
-    reviewStatus: string;
-    finalConclusion: string;
-    reviewerName: string;
-    reviewNote: string;
-    workOrderNo: string;
-    transferToHuman: boolean;
-  }) => Promise<void>;
+  onUpdateCaseReview: (review: CaseReviewUpdate) => Promise<void>;
   onDeleteCase: (caseId: number) => Promise<void>;
 }
 

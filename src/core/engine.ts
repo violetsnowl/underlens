@@ -1,5 +1,6 @@
 import { extractReferencedFields } from './dsl';
 import { normalizeCustomerFacts, normalizeDiseaseName, normalizeEnumValue } from './normalizer';
+import { summarizeMatchedTerms } from './policyTerms';
 import { SEED_DISEASE_TREES } from './seedData';
 import {
   MANDATORY_DISCLAIMER,
@@ -547,25 +548,11 @@ export function evaluateUnderwriting(params: {
   }
 
   // 4) 按核保严格度聚合最终结论与附加参数
-  let extraRateSum = 0;
-  let hasExtraRate = false;
-  const exclusionSet = new Set<string>();
-  let deferMax: number | null = null;
   let worstConclusion: ConclusionType = '标准体承保';
 
   for (const hit of matchedRules) {
     if (CONCLUSION_SEVERITY[hit.conclusion] > CONCLUSION_SEVERITY[worstConclusion]) {
       worstConclusion = hit.conclusion;
-    }
-    if (hit.conclusion === '加费承保' && hit.extraRate !== null && hit.extraRate > 0) {
-      extraRateSum += hit.extraRate;
-      hasExtraRate = true;
-    }
-    if (hit.conclusion === '除外责任' && hit.exclusionParts.trim()) {
-      exclusionSet.add(hit.exclusionParts.trim());
-    }
-    if (hit.conclusion === '延期承保' && hit.deferMonths !== null) {
-      deferMax = deferMax === null ? hit.deferMonths : Math.max(deferMax, hit.deferMonths);
     }
   }
 
@@ -616,31 +603,19 @@ export function evaluateUnderwriting(params: {
     missingImpact: c.missingImpact,
   }));
 
-  const exclusionPartsList = Array.from(exclusionSet);
-  const extraRateInfo = hasExtraRate
-    ? `加费比例: ${extraRateSum}%`
-    : matchedRules.some((r) => r.conclusion === '加费承保')
-      ? '加费承保（具体比例以人工复核为准）'
-      : '-';
-  const exclusionPartsText = exclusionPartsList.length > 0 ? exclusionPartsList.join('；') : '-';
-  const deferMonthsInfo =
-    deferMax !== null
-      ? `${deferMax}个月`
-      : worstConclusion === '延期承保'
-        ? '延期承保（具体月数以复核为准）'
-        : '-';
+  const terms = summarizeMatchedTerms(matchedRules, worstConclusion);
 
   return {
     finalConclusion: worstConclusion,
     autoConclusion: worstConclusion,
     transferToHuman,
     transferReasons: Array.from(new Set(transferReasons)),
-    extraRateTotal: hasExtraRate ? extraRateSum : null,
-    extraRateInfo,
-    exclusionPartsList,
-    exclusionPartsText,
-    deferMonthsMax: deferMax,
-    deferMonthsInfo,
+    extraRateTotal: terms.extraRateTotal,
+    extraRateInfo: terms.extraRateInfo,
+    exclusionPartsList: terms.exclusionPartsList,
+    exclusionPartsText: terms.exclusionParts,
+    deferMonthsMax: terms.deferMonthsMax,
+    deferMonthsInfo: terms.deferMonthsInfo,
     matchedRules,
     unmatchedAnomalies,
     missingInfoHints,

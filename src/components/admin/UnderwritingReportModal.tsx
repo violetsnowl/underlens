@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Download, Printer, X } from 'lucide-react';
+import { describeAutoOutcome } from '@/core/policyTerms';
 import type { UnderwritingCaseRecord } from '@/core/types';
 
 interface UnderwritingReportModalProps {
@@ -45,7 +46,7 @@ export function UnderwritingReportModal({
 
     const signoffHtml =
       includeManualSignoff && record.reviewStatus !== '待复核'
-        ? `<div class="sec">人工复核签注</div><table><tr><td class="lbl">复核状态</td><td>${escapeHtml(record.reviewStatus)}</td><td class="lbl">复核核保员</td><td>${escapeHtml(orDash(record.reviewerName))}</td></tr><tr><td class="lbl">复核意见</td><td colspan="3">${escapeHtml(orDash(record.reviewNote))}</td></tr></table>`
+        ? `<div class="sec">人工复核签注</div><table><tr><td class="lbl">复核状态</td><td>${escapeHtml(record.reviewStatus)}</td><td class="lbl">复核核保员</td><td>${escapeHtml(orDash(record.reviewerName))}</td></tr>${record.reviewStatus === '人工调整' ? `<tr><td class="lbl">系统原判</td><td colspan="3">${escapeHtml(describeAutoOutcome(record))}</td></tr>` : ''}<tr><td class="lbl">复核意见</td><td colspan="3">${escapeHtml(orDash(record.reviewNote))}</td></tr></table>`
         : '';
 
     const html = `<!doctype html>
@@ -306,6 +307,14 @@ export function UnderwritingReportModal({
                       <td className="border border-slate-400 px-2.5 py-2 font-bold bg-slate-50">复核核保员</td>
                       <td className="border border-slate-400 px-2.5 py-2">{orDash(record.reviewerName)}</td>
                     </tr>
+                    {record.reviewStatus === '人工调整' && (
+                      <tr>
+                        <td className="border border-slate-400 px-2.5 py-2 font-bold bg-slate-50">系统原判</td>
+                        <td colSpan={3} className="border border-slate-400 px-2.5 py-2">
+                          {describeAutoOutcome(record)}
+                        </td>
+                      </tr>
+                    )}
                     <tr>
                       <td className="border border-slate-400 px-2.5 py-2 font-bold bg-slate-50">核保复核意见</td>
                       <td colSpan={3} className="border border-slate-400 px-2.5 py-2">

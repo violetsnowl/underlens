@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  CircleAlert,
   Eye,
   FileText,
   MessageSquareText,
@@ -10,7 +11,16 @@ import {
   X,
 } from 'lucide-react';
 import { filterCases } from '@/core/adminHelpers';
-import type { MessageRecord, UnderwritingCaseRecord } from '@/core/types';
+import {
+  buildReviewedTerms,
+  describeAutoOutcome,
+  formatTermsLine,
+  getAutoTerms,
+  REVIEW_TERM_FIELDS,
+  toReviewTermsInput,
+  type ReviewTermsInput,
+} from '@/core/policyTerms';
+import type { CaseReviewUpdate, MessageRecord, UnderwritingCaseRecord } from '@/core/types';
 import { repository } from '@/services/repository';
 import { ConclusionBadge } from '../ConclusionBadge';
 import { UnderwritingReportModal } from './UnderwritingReportModal';
@@ -19,17 +29,20 @@ interface CaseReviewViewProps {
   cases: UnderwritingCaseRecord[];
   initialSelectedCaseNo?: string | null;
   onClearInitialCase?: () => void;
-  onUpdateReview: (params: {
-    caseId: number;
-    reviewStatus: string;
-    finalConclusion: string;
-    reviewerName: string;
-    reviewNote: string;
-    workOrderNo: string;
-    transferToHuman: boolean;
-  }) => Promise<void>;
+  onUpdateReview: (review: CaseReviewUpdate) => Promise<void>;
   onDeleteCase: (caseId: number) => Promise<void>;
 }
+
+const TERM_INPUTS: Array<{
+  key: keyof ReviewTermsInput;
+  label: string;
+  placeholder: string;
+  numeric: boolean;
+}> = [
+  { key: 'extraRate', label: '加费比例 (%)', placeholder: '如 20 表示加费 20%', numeric: true },
+  { key: 'exclusionParts', label: '除外部位', placeholder: '如：脂肪肝及其并发症', numeric: false },
+  { key: 'deferMonths', label: '延期月数', placeholder: '如 6 表示延期 6 个月', numeric: true },
+];
 
 const CONCLUSIONS = ['标准体承保', '加费承保', '除外责任', '延期承保', '拒保', '转人工'] as const;
 
@@ -56,12 +69,17 @@ export function CaseReviewView({
   // 人工复核表单状态
   const [revStatus, setRevStatus] = useState('已确认');
   const [revConclusion, setRevConclusion] = useState('标准体承保');
+  const [revTerms, setRevTerms] = useState<ReviewTermsInput>({
+    extraRate: '',
+    exclusionParts: '',
+    deferMonths: '',
+  });
   const [revName, setRevName] = useState('张核保员');
   const [revWorkOrder, setRevWorkOrder] = useState('');
   const [revTransfer, setRevTransfer] = useState(false);
   const [revNote, setRevNote] = useState('');
   const [savingReview, setSavingReview] = useState(false);
-  const [reviewFeedback, setReviewFeedback] = useState<string | null>(null);
+  const [reviewFeedback, setReviewFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     if (initialSelectedCaseNo) {
@@ -82,8 +100,13 @@ export function CaseReviewView({
 
   useEffect(() => {
     if (!selectedCase) return;
-    setRevStatus(selectedCase.reviewStatus === '待复核' ? '已确认' : selectedCase.reviewStatus);
+    const adjusted =
+      selectedCase.finalConclusion !== selectedCase.autoConclusion ||
+      formatTermsLine(selectedCase) !== formatTermsLine(getAutoTerms(selectedCase));
+    if (adjusted) setRevStatus('人工调整');
+    else setRevStatus(selectedCase.reviewStatus === '待复核' ? '已确认' : selectedCase.reviewStatus);
     setRevConclusion(selectedCase.finalConclusion);
+    setRevTerms(toReviewTermsInput(selectedCase));
     setRevName(selectedCase.reviewerName || '张核保员');
     setRevWorkOrder(
       selectedCase.workOrderNo && selectedCase.workOrderNo !== '-'
@@ -108,21 +131,55 @@ export function CaseReviewView({
       .finally(() => setLoadingMsgs(false));
   }, [selectedCaseNo, selectedSessionId]);
 
+  // 只有「人工调整」可以偏离系统结论；改选其他状态即恢复系统原判
+  const handleStatusChange = (status: string) => {
+    setRevStatus(status);
+    if (selectedCase && status !== '人工调整') {
+      setRevConclusion(selectedCase.autoConclusion);
+      setRevTerms(toReviewTermsInput(getAutoTerms(selectedCase)));
+    }
+  };
+
+  const handleTermChange = (key: keyof ReviewTermsInput, value: string) => {
+    setRevTerms((prev) => ({ ...prev, [key]: value }));
+    setRevStatus('人工调整');
+  };
+
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCase || selectedCase.id === null || selectedCase.id === undefined) return;
+
+    let terms = getAutoTerms(selectedCase);
+    if (revStatus === '人工调整') {
+      const built = buildReviewedTerms(revConclusion, revTerms);
+      if ('error' in built) {
+        setReviewFeedback({ ok: false, text: built.error });
+        return;
+      }
+      terms = built.terms;
+    }
+
     setSavingReview(true);
     try {
       await onUpdateReview({
         caseId: selectedCase.id,
         reviewStatus: revStatus,
-        finalConclusion: revConclusion,
+        finalConclusion: revStatus === '人工调整' ? revConclusion : selectedCase.autoConclusion,
+        ...terms,
         reviewerName: revName.trim() || '张核保员',
         reviewNote: revNote.trim(),
         workOrderNo: revWorkOrder.trim() || '-',
         transferToHuman: revTransfer,
       });
-      setReviewFeedback('人工复核意见与工单号已保存至本地 SQLite，并实时同步至标准 PDF 报告。');
+      setReviewFeedback({
+        ok: true,
+        text: '人工复核意见与工单号已保存至本地 SQLite，并实时同步至标准 PDF 报告。',
+      });
+    } catch (err) {
+      setReviewFeedback({
+        ok: false,
+        text: `保存失败：${err instanceof Error ? err.message : String(err)}`,
+      });
     } finally {
       setSavingReview(false);
     }
@@ -198,7 +255,7 @@ export function CaseReviewView({
                 <th className="px-3.5 py-2.5 font-medium">核保结论</th>
                 <th className="px-3.5 py-2.5 font-medium">咨询产品</th>
                 <th className="px-3.5 py-2.5 font-medium">核保要素摘要</th>
-                <th className="px-3.5 py-2.5 font-medium">加费 / 除外</th>
+                <th className="px-3.5 py-2.5 font-medium">加费 / 除外 / 延期</th>
                 <th className="px-3.5 py-2.5 font-medium">转人工</th>
                 <th className="px-3.5 py-2.5 font-medium">复核状态</th>
                 <th className="px-3.5 py-2.5 font-medium">创建时间</th>
@@ -242,13 +299,11 @@ export function CaseReviewView({
                     <td className="px-3.5 py-2.5 max-w-[220px] truncate text-slate-600" title={c.factsSummary}>
                       {c.factsSummary}
                     </td>
-                    <td className="px-3.5 py-2.5 max-w-[160px] truncate text-slate-600">
-                      {[
-                        c.extraRateInfo !== '-' ? c.extraRateInfo : null,
-                        c.exclusionParts !== '-' ? c.exclusionParts : null,
-                      ]
-                        .filter(Boolean)
-                        .join('；') || '-'}
+                    <td
+                      className="px-3.5 py-2.5 max-w-[160px] truncate text-slate-600"
+                      title={formatTermsLine(c)}
+                    >
+                      {formatTermsLine(c) || '-'}
                     </td>
                     <td className="px-3.5 py-2.5 whitespace-nowrap">
                       {c.transferToHuman ? (
@@ -361,9 +416,9 @@ export function CaseReviewView({
                   {selectedCase.factsSummary}
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-slate-700">
-                  <div>加费：{selectedCase.extraRateInfo}</div>
-                  <div>除外：{selectedCase.exclusionParts}</div>
-                  <div>延期：{selectedCase.deferMonthsInfo}</div>
+                  <div>加费：{getAutoTerms(selectedCase).extraRateInfo}</div>
+                  <div>除外：{getAutoTerms(selectedCase).exclusionParts}</div>
+                  <div>延期：{getAutoTerms(selectedCase).deferMonthsInfo}</div>
                 </div>
                 {selectedCase.matchedRules.length > 0 && (
                   <div className="space-y-1.5 pt-1">
@@ -407,7 +462,7 @@ export function CaseReviewView({
                     <span className="text-slate-600">复核状态</span>
                     <select
                       value={revStatus}
-                      onChange={(e) => setRevStatus(e.target.value)}
+                      onChange={(e) => handleStatusChange(e.target.value)}
                       className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
                     >
                       <option value="已确认">已确认（采纳自动结论）</option>
@@ -461,7 +516,34 @@ export function CaseReviewView({
                     />
                     <span className="text-slate-700">标记为「需要人工核保跟进」</span>
                   </label>
+
+                  {TERM_INPUTS.map(({ key, label, placeholder, numeric }) => {
+                    const requirement = REVIEW_TERM_FIELDS[revConclusion]?.[key];
+                    if (!requirement) return null;
+                    return (
+                      <label key={key} className="block">
+                        <span className="text-slate-600">
+                          {label}
+                          {requirement === 'required' ? ' *' : '（可选）'}
+                        </span>
+                        <input
+                          type={numeric ? 'number' : 'text'}
+                          step="any"
+                          value={revTerms[key]}
+                          onChange={(e) => handleTermChange(key, e.target.value)}
+                          placeholder={placeholder}
+                          className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                        />
+                      </label>
+                    );
+                  })}
                 </div>
+
+                {revStatus === '人工调整' && (
+                  <p className="text-slate-500">
+                    系统原判：{describeAutoOutcome(selectedCase)}。保存后报告以上方填写的结论和条款为准。
+                  </p>
+                )}
 
                 <label className="block">
                   <span className="text-slate-600">人工核保复核意见 / 批注</span>
@@ -475,11 +557,19 @@ export function CaseReviewView({
                 </label>
 
                 <div className="flex items-center justify-between gap-3">
-                  <div className="text-emerald-700 flex items-center gap-1">
+                  <div
+                    className={`flex items-center gap-1 ${
+                      reviewFeedback?.ok ? 'text-emerald-700' : 'text-rose-700'
+                    }`}
+                  >
                     {reviewFeedback && (
                       <>
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                        <span>{reviewFeedback}</span>
+                        {reviewFeedback.ok ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        ) : (
+                          <CircleAlert className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span>{reviewFeedback.text}</span>
                       </>
                     )}
                   </div>

@@ -13,12 +13,13 @@
 - **技术栈与模型接入拍板**：采用 **Tauri 2 + React 19 + TypeScript + Tailwind CSS v4 + Rust (`rusqlite` bundled SQLite + `reqwest`)**；模型接入做成**类 CC-Switch 多 Provider Profile 切换中心**（支持任意 OpenAI 兼容 `Base URL` / `API Key` / 对话与视觉模型名 / 自定义请求头 + 离线演示兜底开关）。
 - **桌面端可启动**：修复 Windows Vite 监听 `src-tauri` 触发 `EBUSY` 报错后，`npm run tauri:dev` 已在用户本机成功打开桌面窗口。
 
-### 已完成、待用户验收
+### 已完成并经用户实机验收（2026-12-10）
 - **Milestone 1–3 全业务闭环代码**：
-  - 确定性核保引擎、混合对话状态机、Excel 10 列模板 & JSON 规则包热替换编解码、17+4 标准报告数据构造（31 项 Vitest 自动化单测全绿）。
+  - 确定性核保引擎、混合对话状态机、Excel 10 列模板 & JSON 规则包热替换编解码、17+4 标准报告数据构造（36 项 Vitest 自动化单测与 1 项 Rust 数据库测试全绿）。
   - 客户端闭环（选品 → 混合对话 / 追问树快捷胶囊 / `pdfjs-dist` 体检 PDF 解析 → 必经确认卡 → 结论溯源 + 权威出处医学科普 + 资料清单与缺失影响 + 可附销售电子名片的咨询单导出）。
   - 核保后台 4 栏工作台（概览 / 规则库 / 左右双栏 AND+OR 无代码编辑器与实时条件自测沙箱 / Excel & JSON 热替换 / 产品管理 / 人工复核台与对话回放 / 1:1 对齐 17+4 字段的 A4 矢量打印 PDF 导出）。
-- **已知视觉短板（用户已明确反馈）**：当前前端页面偏基础 Tailwind 模板风（“经典 AI 前端风格”），用户已决定**单开 UI/UX 设计专项（Milestone 3.5）统一重构视觉**；Milestone 3 后台功能与 PDF 打印导出也尚未经用户实机点验。
+- **已知视觉短板（用户已明确反馈）**：当前前端页面偏基础 Tailwind 模板风（“经典 AI 前端风格”），用户已决定**单开 UI/UX 设计专项（Milestone 3.5）统一重构视觉**。
+- **人工改判条款**：核保员改判时可一并修改加费比例、除外部位与延期月数，报告签注保留系统原判（详见 [CHANGE_LOG.md](./CHANGE_LOG.md)）。
 
 ### 未开始（下一阶段待办）
 - **Milestone 3.5（插入专项 · 优先项）**：对全站前后台做统一的 UI/UX 视觉与交互重塑（只改表现层 `src/components/` 与 `src/index.css`，保持 `src/core/`、`src/services/`、`src-tauri/` 零改动）。
@@ -59,7 +60,7 @@
 - [x] 顶层双端切换壳层与类 CC-Switch 多网关滑出配置中心（`ProviderSwitchDrawer.tsx`）。
 - [x] 客户端完整链路：险种选品 → 混合对话（官方开场白、`AI 生成·仅供参考`、追问树快捷胶囊、`pdfjs-dist` PDF/图片体检报告解析）→ 核保要素确认卡 → 结论溯源、权威出处医学科普卡、核保资料清单与缺失影响、可附销售电子名片的咨询单导出。
 
-### Milestone 3 · 核保后台完整闭环 + 标准 17+4 PDF 报告导出（功能已完成，待实机点验与 M3.5 UI 重构）
+### Milestone 3 · 核保后台完整闭环 + 标准 17+4 PDF 报告导出（功能已完成并通过实机验收，UI 待 M3.5 重构）
 - [x] 逻辑抽离：`jsonRuleCodec.ts`、`adminHelpers.ts` 及 4 项后台单测。
 - [x] 4 栏核保后台：`概览`、`规则库`（多维筛选、启停分页、Slide 33 左右双栏 AND/OR 编辑器 + 实时条件自测沙箱、Excel/JSON 热替换、重置基线）、`产品管理`、`核保结论管理`（对话回放、人工确认/改判/工单号）及 1:1 17+4 A4 矢量打印 PDF 预览导出。
 
@@ -93,5 +94,5 @@
 1. **视觉体验待重构**：现有 UI 为功能验证期基础 Tailwind 样式，用户已明确不满意，需在 Milestone 3.5 做彻底重设计。
 2. **远端大模型尚未真 Key 实测**：目前仅跑通了本地确定性抽槽与官方爱康国宾体检单离线真值兜底；真实 LLM/VLM 的 JSON 稳定性、多模态识别精度及各家网关兼容性待 Milestone 4 填入用户 Key 后实测校准。
 3. **前端构建包体积偏大**：`vite build` 主 JS 产物约 1.77 MB（含 `xlsx`、`pdfjs-dist` 与静态打包的 677 条规则 JSON），后续可在桌面端做按需分包/懒加载优化。
-4. **出包与真机打印未实测**：`npm run tauri:build` 打 Windows `.exe` 安装包以及 WebView2 内调用 `window.print()` 另存 17+4 矢量 PDF 尚未做实机验证；E 盘当前余量约 43 GB，首次 release 编译 `src-tauri/target` 预计占用 3–5 GB。
+4. **出包未实测**：`npm run tauri:build` 打 Windows `.exe` 安装包尚未做实机验证（开发模式下的 PDF 打印已由用户实机验收）；E 盘当前余量约 43 GB，首次 release 编译 `src-tauri/target` 预计占用 3–5 GB。
 5. **最终交付文档待写**：课程四件套中的 `docs/REQUIREMENT.md`、`docs/DESIGN.md` 与全险种「标体+非标体」PDF 样本尚未产出。

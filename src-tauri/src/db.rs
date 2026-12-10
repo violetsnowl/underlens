@@ -83,6 +83,22 @@ pub struct MessageRecord {
     pub created_at: String,
 }
 
+/// 核保员保存复核时更新的字段
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CaseReviewUpdate {
+    pub case_id: i64,
+    pub review_status: String,
+    pub final_conclusion: String,
+    pub exclusion_parts: String,
+    pub extra_rate_info: String,
+    pub defer_months_info: String,
+    pub reviewer_name: String,
+    pub review_note: String,
+    pub work_order_no: String,
+    pub transfer_to_human: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UnderwritingCaseRecord {
@@ -1185,37 +1201,39 @@ pub fn create_case(
     })
 }
 
-#[tauri::command]
-pub fn update_case_review(
-    state: State<DbState>,
-    case_id: i64,
-    review_status: String,
-    final_conclusion: String,
-    reviewer_name: String,
-    review_note: String,
-    work_order_no: String,
-    transfer_to_human: bool,
-) -> Result<(), String> {
-    let conn = state.0.lock().map_err(|e| e.to_string())?;
-    let ts = now_iso();
-    conn.execute(
-        "UPDATE underwriting_cases
-         SET review_status=?1, final_conclusion=?2, reviewer_name=?3, review_note=?4,
-             work_order_no=?5, transfer_to_human=?6, updated_at=?7
-         WHERE id=?8",
-        params![
-            review_status,
-            final_conclusion,
-            reviewer_name,
-            review_note,
-            work_order_no,
-            if transfer_to_human { 1 } else { 0 },
-            ts,
-            case_id,
-        ],
-    )
-    .map_err(|e| e.to_string())?;
+fn apply_case_review(conn: &Connection, review: &CaseReviewUpdate) -> Result<(), String> {
+    let updated = conn
+        .execute(
+            "UPDATE underwriting_cases
+             SET review_status=?1, final_conclusion=?2, exclusion_parts=?3, extra_rate_info=?4,
+                 defer_months_info=?5, reviewer_name=?6, review_note=?7, work_order_no=?8,
+                 transfer_to_human=?9, updated_at=?10
+             WHERE id=?11",
+            params![
+                review.review_status,
+                review.final_conclusion,
+                review.exclusion_parts,
+                review.extra_rate_info,
+                review.defer_months_info,
+                review.reviewer_name,
+                review.review_note,
+                review.work_order_no,
+                if review.transfer_to_human { 1 } else { 0 },
+                now_iso(),
+                review.case_id,
+            ],
+        )
+        .map_err(|e| e.to_string())?;
+    if updated == 0 {
+        return Err("未找到该核保案件，复核结果没有保存".to_string());
+    }
     Ok(())
+}
+
+#[tauri::command]
+pub fn update_case_review(state: State<DbState>, review: CaseReviewUpdate) -> Result<(), String> {
+    let conn = state.0.lock().map_err(|e| e.to_string())?;
+    apply_case_review(&conn, &review)
 }
 
 #[tauri::command]
@@ -1299,4 +1317,55 @@ pub fn save_settings(
     }
     tx.commit().map_err(|e| e.to_string())?;
     query_settings(&conn)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn case_review_updates_terms_and_keeps_auto_conclusion() {
+        let conn = init_database(Path::new(":memory:")).expect("init");
+        conn.execute(
+            "INSERT INTO underwriting_cases (
+                case_no, session_id, task_id, customer_name, customer_phone_masked,
+                product_name, product_code, product_type, auto_conclusion, final_conclusion,
+                facts_summary, facts_json, exclusion_parts, extra_rate_info, disclaimer,
+                created_at, updated_at
+            ) VALUES ('UW-1','S','T','李某某','-','P','HEALTH-001','健康险','除外责任','除外责任',
+                '-','{}','脂肪肝及其并发症','加费比例: 15%','-','2026-12-10','2026-12-10')",
+            [],
+        )
+        .expect("insert");
+        let id = conn.last_insert_rowid();
+
+        // 与前端 invoke 传入的 camelCase 字段保持一致
+        let mut review: CaseReviewUpdate = serde_json::from_value(serde_json::json!({
+            "caseId": id,
+            "reviewStatus": "人工调整",
+            "finalConclusion": "延期承保",
+            "exclusionParts": "-",
+            "extraRateInfo": "-",
+            "deferMonthsInfo": "6个月",
+            "reviewerName": "张核保员",
+            "reviewNote": "复查后再议",
+            "workOrderNo": "WO-1",
+            "transferToHuman": true
+        }))
+        .expect("deserialize");
+        apply_case_review(&conn, &review).expect("update");
+
+        let saved = query_cases(&conn).expect("query").remove(0);
+        assert_eq!(saved.auto_conclusion, "除外责任");
+        assert_eq!(saved.final_conclusion, "延期承保");
+        assert_eq!(saved.exclusion_parts, "-");
+        assert_eq!(saved.extra_rate_info, "-");
+        assert_eq!(saved.defer_months_info, "6个月");
+        assert_eq!(saved.review_status, "人工调整");
+        assert_eq!(saved.work_order_no, "WO-1");
+        assert!(saved.transfer_to_human);
+
+        review.case_id = id + 1;
+        assert!(apply_case_review(&conn, &review).is_err());
+    }
 }

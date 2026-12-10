@@ -46,7 +46,7 @@ npm run tauri:dev
 npm run typecheck
 npm test
 npm run build
-Set-Location src-tauri; cargo check; Set-Location ..
+Set-Location src-tauri; cargo check; cargo test --lib; Set-Location ..
 
 # 5. 重跑规则库脏数据清洗脚本（只读读取上级目录课程原始 Excel）
 npm run clean:rules

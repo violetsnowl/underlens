@@ -237,6 +237,20 @@ export interface UnderwritingCaseRecord {
   updatedAt: string;
 }
 
+/** 核保员保存复核时更新的字段 */
+export interface CaseReviewUpdate {
+  caseId: number;
+  reviewStatus: string;
+  finalConclusion: string;
+  exclusionParts: string;
+  extraRateInfo: string;
+  deferMonthsInfo: string;
+  reviewerName: string;
+  reviewNote: string;
+  workOrderNo: string;
+  transferToHuman: boolean;
+}
+
 export interface SessionRecord {
   id: string;
   productCode: string;

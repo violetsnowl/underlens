@@ -8,6 +8,7 @@ import {
 import type {
   AiProviderProfile,
   AppSettingsMap,
+  CaseReviewUpdate,
   DiseaseTreeRecord,
   MessageRecord,
   ProductRecord,
@@ -260,32 +261,14 @@ export const repository = {
     return saved;
   },
 
-  async updateCaseReview(params: {
-    caseId: number;
-    reviewStatus: string;
-    finalConclusion: string;
-    reviewerName: string;
-    reviewNote: string;
-    workOrderNo: string;
-    transferToHuman: boolean;
-  }): Promise<void> {
+  async updateCaseReview(review: CaseReviewUpdate): Promise<void> {
     if (isTauriRuntime()) {
-      await invoke('update_case_review', params);
+      await invoke('update_case_review', { review });
       return;
     }
+    const { caseId, ...changes } = review;
     const list = readLocal(LS_KEYS.cases, () => [] as UnderwritingCaseRecord[]).map((c) =>
-      c.id === params.caseId
-        ? {
-            ...c,
-            reviewStatus: params.reviewStatus,
-            finalConclusion: params.finalConclusion,
-            reviewerName: params.reviewerName,
-            reviewNote: params.reviewNote,
-            workOrderNo: params.workOrderNo,
-            transferToHuman: params.transferToHuman,
-            updatedAt: nowStamp(),
-          }
-        : c
+      c.id === caseId ? { ...c, ...changes, updatedAt: nowStamp() } : c
     );
     writeLocal(LS_KEYS.cases, list);
   },

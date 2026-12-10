@@ -6,6 +6,7 @@ import { ProviderSwitchDrawer } from '@/components/ProviderSwitchDrawer';
 import type {
   AiProviderProfile,
   AppSettingsMap,
+  CaseReviewUpdate,
   ProductRecord,
   RuleRecord,
   SalesCardConfig,
@@ -169,34 +170,12 @@ export default function App() {
     setData((prev) => (prev ? { ...prev, cases: [created, ...prev.cases] } : prev));
   };
 
-  const handleUpdateCaseReview = async (params: {
-    caseId: number;
-    reviewStatus: string;
-    finalConclusion: string;
-    reviewerName: string;
-    reviewNote: string;
-    workOrderNo: string;
-    transferToHuman: boolean;
-  }) => {
-    await repository.updateCaseReview(params);
+  const handleUpdateCaseReview = async (review: CaseReviewUpdate) => {
+    await repository.updateCaseReview(review);
+    const { caseId, ...changes } = review;
     setData((prev) =>
       prev
-        ? {
-            ...prev,
-            cases: prev.cases.map((c) =>
-              c.id === params.caseId
-                ? {
-                    ...c,
-                    reviewStatus: params.reviewStatus,
-                    finalConclusion: params.finalConclusion,
-                    reviewerName: params.reviewerName,
-                    reviewNote: params.reviewNote,
-                    workOrderNo: params.workOrderNo,
-                    transferToHuman: params.transferToHuman,
-                  }
-                : c
-            ),
-          }
+        ? { ...prev, cases: prev.cases.map((c) => (c.id === caseId ? { ...c, ...changes } : c)) }
         : prev
     );
   };
