@@ -11,11 +11,43 @@
   --ul-muted: #64748b;
 }
 
+* {
+  box-sizing: border-box;
+}
+
 body {
   font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, sans-serif;
   background-color: var(--ul-bg);
   color: var(--ul-ink);
   margin: 0;
+  caret-color: var(--ul-primary);
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+::selection {
+  background-color: rgba(15, 76, 129, 0.16);
+  color: #0f172a;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 
 @media print {

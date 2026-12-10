@@ -1,7 +1,7 @@
 # 核镜（UnderLens）— 智能预核保工作台
 
 > 《保险运营程序设计与实践》模块 3 · Vibe Coding 实践项目（瑞泰人寿保险有限公司命题）  
-> **当前阶段**：架构基线已定稿（完成双视角课程资料整合、数据审计与产品/架构蓝图定义，即将进入脚手架搭建与核心模块研发）
+> **当前阶段**：已完成 Milestone 1（Tauri 2 + React/TS + Rust SQLite 骨架与确定性规则引擎）与 Milestone 2（类 CC-Switch 多模型配置中心 + 客户端预核保完整闭环），下一步推进 Milestone 3（核保后台无代码编辑器与 17+4 标准 PDF 导出）
 
 ---
 
@@ -28,11 +28,29 @@
 
 ---
 
-## 三、开发与启动说明（待脚手架初始化后补充）
+## 三、开发与启动说明
 
-> 本项目技术栈确定并初始化脚手架后，将在此处补充环境依赖安装、`.env` 大模型 API Key 配置、本地开发热启动与 `.exe` 打包命令。
+本项目采用 **Tauri 2 + React 19 + TypeScript + Tailwind CSS v4 + Rust (`rusqlite` bundled SQLite)**。
 
-```text
-# 占位：后续补充安装、运行与打包指令
-# 注意：大模型 API Key 仅存放在本地 .env 或软件设置中，严禁提交至 Git 仓库
+```powershell
+# 1. 安装前端依赖（若官方源较慢可加 --registry=https://registry.npmmirror.com）
+npm install
+
+# 2. 浏览器热更新开发（快速调试 UI）
+npm run dev
+
+# 3. 桌面端完整开发模式（含本地 Rust SQLite 与无 CORS AI 代理）
+npm run tauri:dev
+
+# 4. 运行核心确定性引擎自动化单元测试与类型检查
+npm run typecheck
+npm test
+
+# 5. 重跑规则库脏数据清洗脚本（只读读取上级目录课程原始 Excel）
+npm run clean:rules
+
+# 6. 打包 Windows 独立安装程序 (.exe)
+npm run tauri:build
 ```
+
+> **安全提醒**：大模型 API Key 通过软件右上角「AI 模型接入与多网关切换中心」配置并仅保存在本机 SQLite（`%LOCALAPPDATA%\com.cufe.underlens\underlens.db`），严禁写入源码或提交至 Git 仓库。未配置 Key 时默认启用「离线演示兜底模式」，可完整体验预核保闭环。
