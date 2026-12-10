@@ -1,69 +1,95 @@
-# 核镜（UnderLens）— 研发实施路线与工程规划（PLAN）
+# 核镜（UnderLens）— 研发实施路线、当前状态与交接文档（PLAN）
 
-> **当前状态**：已拍板技术栈，完成规则脏数据清洗与双源疾病库融合（见 `docs/CHANGE_LOG.md`），正式进入底座搭建与核心模块分阶段研发。  
-> **工程原则**：质量优先、确定性优先、分层解耦、每完成一个里程碑均须通过自动化校验后再推进下一阶段。
+> **最后更新**：2026-12-10  
+> **工程原则**：质量优先、不赶工舍弃质量；确定性裁决与 AI 交互严格解耦；业务逻辑（`src/core/`、`src/services/`、`src-tauri/`）与表现层（`src/components/`）解耦。
 
 ---
 
-## 1. 最终拍板技术栈与架构分层
+## 1. 当前状态速览（新窗口接手先看这里）
+
+### 已完成并经用户确认
+- **仓库与基线**：GitHub 仓库初始化完成（原始 9 份课程材料位于上级目录两个同级文件夹，严格只读）。
+- **规则库脏数据清洗与双源融合**：[scripts/clean_rules.py](../scripts/clean_rules.py) 将 683 条原始规则清洗并融合《作业材料.xlsx》13 种疾病决策树，产出 677 条零冲突规则、13 棵疾病树、106 条同义词及 88 条审计记录（详见 [CHANGE_LOG.md](./CHANGE_LOG.md)）。
+- **技术栈与模型接入拍板**：采用 **Tauri 2 + React 19 + TypeScript + Tailwind CSS v4 + Rust (`rusqlite` bundled SQLite + `reqwest`)**；模型接入做成**类 CC-Switch 多 Provider Profile 切换中心**（支持任意 OpenAI 兼容 `Base URL` / `API Key` / 对话与视觉模型名 / 自定义请求头 + 离线演示兜底开关）。
+- **桌面端可启动**：修复 Windows Vite 监听 `src-tauri` 触发 `EBUSY` 报错后，`npm run tauri:dev` 已在用户本机成功打开桌面窗口。
+
+### 已完成、待用户验收
+- **Milestone 1–3 全业务闭环代码**：
+  - 确定性核保引擎、混合对话状态机、Excel 10 列模板 & JSON 规则包热替换编解码、17+4 标准报告数据构造（14 项 Vitest 自动化单测全绿）。
+  - 客户端闭环（选品 → 混合对话 / 追问树快捷胶囊 / `pdfjs-dist` 体检 PDF 解析 → 必经确认卡 → 结论溯源 + 权威出处医学科普 + 资料清单与缺失影响 + 可附销售电子名片的咨询单导出）。
+  - 核保后台 4 栏工作台（概览 / 规则库 / 左右双栏 AND+OR 无代码编辑器与实时条件自测沙箱 / Excel & JSON 热替换 / 产品管理 / 人工复核台与对话回放 / 1:1 对齐 17+4 字段的 A4 矢量打印 PDF 导出）。
+- **已知视觉短板（用户已明确反馈）**：当前前端页面偏基础 Tailwind 模板风（“经典 AI 前端风格”），用户已决定**单开 UI/UX 设计专项（Milestone 3.5）统一重构视觉**；Milestone 3 后台功能与 PDF 打印导出也尚未经用户实机点验。
+
+### 未开始（下一阶段待办）
+- **Milestone 3.5（插入专项 · 优先项）**：对全站前后台做统一的 UI/UX 视觉与交互重塑（只改表现层 `src/components/` 与 `src/index.css`，保持 `src/core/`、`src/services/`、`src-tauri/` 零改动）。
+- **Milestone 4**：接入用户提供的真实 API Key 实测多轮抽槽与官方 `体检报告.pdf` 多模态抽取准确率（目标 ≥ 90%）；端到端跑通 4 条黄金剧本；生成 4 大险种「标准体 + 非标体」PDF 报告样本；打通 Windows `.exe`（及可选 Android `.apk`）实机打包；补齐课程最终交付文档 `docs/REQUIREMENT.md` 与 `docs/DESIGN.md`。
+
+---
+
+## 2. 拍板技术栈与架构分层
 
 | 层级 | 选型 | 选型理由与工程职责 |
 | :--- | :--- | :--- |
-| **桌面容器 & 原生能力** | **Tauri 2（2.12.1） + Rust** | 本机 MSVC/NSIS/WebView2/补丁版 CLI 已完整验证；Windows `.exe` 安装包轻量（~15MB），后续可零阻力扩展 Android `.apk`。 |
-| **前端应用层** | **React 19 + TypeScript + Vite 6 + Tailwind CSS v4** | 强类型保障前后端契约一致；支持浏览器热更新开发与桌面端无差异运行。 |
-| **本地持久化** | **Rust `rusqlite`（bundled 静态编译 SQLite）** | 原生免疫含中文课程路径（`E:\CUFE\大三\...`），单文件零外部服务依赖；同时在浏览器纯前端 dev 模式下提供 IndexedDB/localStorage 兼容适配层。 |
-| **确定性核心引擎** | **纯 TypeScript 独立领域层（`src/core/`）** | 集中承载 DSL 解析器、AND+OR 双组求值引擎、同义词归一化器、13 病交互决策树、混合对话状态机、Excel 模板编解码与 17+4 报告数据构造；使用 **Vitest** 覆盖核心单元测试。 |
-| **多模型接入层（类 CC-Switch）** | **多 Provider Profile 管理 + Rust `reqwest` 无 CORS 代理** | 支持自由新增/切换多组第三方 OpenAI 兼容配置（自定义名称、`Base URL`、`API Key`、对话模型、视觉/多模态模型、超时与温度、一键连通性测试），支持按角色分离 LLM 与 VLM，并内建「离线演示兜底模式」开关。密钥仅存本地 SQLite，严禁写入源码或 Git。 |
-| **体检报告解析** | **`pdfjs-dist`（文本层抽取 + 页面渲染 PNG） + VLM/LLM 抽取** | 对电子版 PDF（如爱康国宾样本）同时提供文本与高分页面图像，纯文本模型（如 DeepSeek）与多模态模型（如 Qwen-VL / Gemini）均可高精度抽取。 |
-| **标准 PDF 报告导出** | **HTML/CSS 1:1 模板 + WebView2 原生矢量打印/PDF 导出** | 1:1 复刻 `核保结论报告模版.pdf`（17 主表字段 + 4 列规则详情子表），保证中文矢量排版清晰可选中、零字体包膨胀。 |
+| **桌面容器 & 原生能力** | **Tauri 2（2.12.1） + Rust** | 复用本机已验证的 Rust/MSVC/NSIS/补丁版 CLI；Windows `.exe` 轻量（~15MB），后续可平滑拓展 Android `.apk`。 |
+| **前端应用层** | **React 19 + TypeScript + Vite 6 + Tailwind CSS v4** | 强类型保证前后端契约一致；`npm run dev` 浏览器热更新与桌面端一致。 |
+| **本地持久化** | **Rust `rusqlite`（bundled 静态编译 SQLite）** | 原生免疫含中文课程路径，单文件零外部服务依赖；纯浏览器开发模式自动降级到 `localStorage` 兼容层。 |
+| **确定性核心引擎** | **纯 TypeScript 领域层（`src/core/`）** | 集中承载 DSL 编解码、AND+OR 求值、同义词归一化、13 病交互树、混合对话状态机、Excel/JSON 编解码、后台统计筛选与 17+4 报告契约；Vitest 独立单测覆盖。 |
+| **多模型接入（类 CC-Switch）** | **多 Provider Profile + Rust `reqwest` 无 CORS 代理** | 支持任意 OpenAI 兼容网关，按对话与视觉分离激活，支持一键 Ping 测速与离线兜底；密钥只存本地 SQLite，严禁写入源码或 Git。 |
+| **体检报告解析** | **`pdfjs-dist`（全页文本层 + 前 4 页高清图）+ VLM/LLM** | 兼顾纯文本 LLM 与多模态 VLM；已离线打包 `pdf.worker.min.mjs`。 |
+| **标准 PDF 报告导出** | **1:1 HTML/CSS 17+4 模板 + WebView2 矢量打印隔离 CSS** | 复刻 `核保结论报告模版.pdf`，中文字体清晰可选中，零字体包膨胀。 |
+
+### SQLite 核心表（`src-tauri/src/db.rs`）
+1. `products`：5 款原型产品（`LIFE-004`、`HEALTH-001`、`CI-001`、`ACC-001`、`LIFE-005`），支持后台 CRUD 与防癌险拓展。
+2. `rules`：首次启动幂等灌入 `data/rules_cleaned.json`（677 条），支持 `and_clauses_json` + `or_clauses_json` 双组与原子热替换。
+3. `disease_trees`：灌入 `data/disease_trees.json`（13 种疾病决策树、科普出处与资料清单）。
+4. `sessions` & `messages`：预核保会话上下文快照与完整消息留痕。
+5. `underwriting_cases`：对齐 17+4 报告字段、命中规则明细、未收录异常及人工复核状态/工单号/批注。
+6. `ai_providers` & `app_settings`：多网关配置档案、当前激活的对话/视觉 Profile ID、离线兜底开关与默认销售电子名片。
 
 ---
 
-## 2. 数据库核心表设计（SQLite DDL 规划）
+## 3. 分阶段里程碑清单
 
-1. **`products`（产品目录表）**：内置 Slide 31 的 5 款标准原型产品（`LIFE-004`、`HEALTH-001`、`CI-001`、`ACC-001`、`LIFE-005`），支持后台增删改与险种扩展（含防癌险标签）。
-2. **`rules`（核保与投保规则表）**：首次启动自动灌入 `data/rules_cleaned.json`（677 条清洗规则），支持 `and_clauses_json` + `or_clauses_json` 双组结构、优先级、加费/除外/延期参数、启用停用、Excel/JSON 热替换。
-3. **`disease_trees`（精细疾病决策树与科普知识库）**：灌入 `data/disease_trees.json`（13 种疾病、多级追问树、权威出处链接与更新时间、核保资料清单与缺失影响提示）。
-4. **`sessions` & `messages`（预核保会话与消息留痕表）**：记录所选产品、会话状态机上下文快照（已采集槽位、当前追问树指针、体检报告附件解析摘要）、完整多轮对话及每条消息的 `AI 生成·仅供参考` 审计留痕。
-5. **`underwriting_cases`（核保结论与人工复核台账表）**：精确对齐 `核保结论报告模版.pdf` 全部 17 个主表字段 + 命中规则明细 JSON + 人工复核状态（`待复核 / 已确认 / 人工调整`）、复核人、复核意见、工单号与原始要素快照。
-6. **`ai_providers` & `app_settings`（多模型 Provider 配置表与全局设置）**：类 CC-Switch 多配置档案管理（支持设为当前激活 LLM / VLM Profile、离线兜底开关、默认销售电子名片信息）。
+### Milestone 1 · 工程脚手架 + SQLite 基座 + 确定性核保核心引擎（已完成）
+- [x] Vite + React + TypeScript + Tailwind v4 + Vitest + Tauri 2（`src-tauri/`）工程骨架与图标。
+- [x] Rust SQLite 6 张业务表 + 2 张配置表自动建表与幂等灌库、完整 CRUD IPC、无 CORS AI 代理与 Ping 测速。
+- [x] `src/core/` 全部确定性引擎模块与 10 项核心单测（覆盖 677 条规则 DSL、脏数据回归与 4 条黄金剧本）。
+
+### Milestone 2 · 类 CC-Switch 模型配置中心 + 客户端完整闭环（功能已完成，UI 待 M3.5 重构）
+- [x] 顶层双端切换壳层与类 CC-Switch 多网关滑出配置中心（`ProviderSwitchDrawer.tsx`）。
+- [x] 客户端完整链路：险种选品 → 混合对话（官方开场白、`AI 生成·仅供参考`、追问树快捷胶囊、`pdfjs-dist` PDF/图片体检报告解析）→ 核保要素确认卡 → 结论溯源、权威出处医学科普卡、核保资料清单与缺失影响、可附销售电子名片的咨询单导出。
+
+### Milestone 3 · 核保后台完整闭环 + 标准 17+4 PDF 报告导出（功能已完成，待实机点验与 M3.5 UI 重构）
+- [x] 逻辑抽离：`jsonRuleCodec.ts`、`adminHelpers.ts` 及 4 项后台单测。
+- [x] 4 栏核保后台：`概览`、`规则库`（多维筛选、启停分页、Slide 33 左右双栏 AND/OR 编辑器 + 实时条件自测沙箱、Excel/JSON 热替换、重置基线）、`产品管理`、`核保结论管理`（对话回放、人工确认/改判/工单号）及 1:1 17+4 A4 矢量打印 PDF 预览导出。
+
+### Milestone 3.5 · UI/UX 视觉体系专项重构（未开始）
+- [ ] 在不改动 `src/core/` 与 `src/services/` 契约的前提下，统一重塑双端工作台视觉系统、排版层级、色彩秩序、信息密度与交互质感（17+4 打印公文报表维持官方白底黑灰排版不变）。
+
+### Milestone 4 · 真 Key 实测、桌面打包与课程文档定稿（未开始）
+- [ ] 接入用户提供的第三方 API Key，实测多轮抽槽与官方 `体检报告.pdf` 多模态抽取准确率（目标 ≥ 90%）并按实测微调 Prompt。
+- [ ] 全链路跑通 4 条黄金验收剧本（含断网离线兜底），导出 4 大险种「标准体 + 非标体」PDF 报告样本。
+- [ ] 执行 `npm run tauri:build` 实机验收 Windows `.exe` 安装包与矢量打印导出；视时间余量产出 Android `.apk`。
+- [ ] 产出最终课程交付文档 `docs/REQUIREMENT.md` 与 `docs/DESIGN.md`。
 
 ---
 
-## 3. 质量优先的分阶段里程碑
+## 4. 关键环境约定与踩过的坑
 
-### Milestone 1 · 工程脚手架 + SQLite 基座 + 确定性核保核心引擎（已完成 ✅）
-- [x] 初始化 Vite + React + TypeScript + Tailwind + Vitest + Tauri 2（`src-tauri/`）完整工程骨架（对齐本机 `cargo-tauri.exe 2.12.1`）。
-- [x] 实现 Rust SQLite 数据库模块（6 张表初始化、自动幂等导入 677 条规则 + 13 种疾病树 + 5 款产品 + 默认 Provider 预设模板）及 Tauri IPC 命令（DB CRUD、无 CORS OpenAI-Compatible HTTP 转发、文件导出）。
-- [x] 实现并单测 `src/core/` 全部确定性领域逻辑：
-  - DSL 双向编解码器（自然语言 `且`/`或` ↔ `and_clauses` + `or_clauses` AST）
-  - 实体与枚举归一化器（加载 106 条同义词 + `BMI` / 高血压分级自动计算）
-  - 双源融合核保裁决引擎（优先 13 病精细决策树，兜底 677 条规则库，严格按结论严重度与优先级聚合，完整溯源命中规则 ID、命中要素与未收录异常转人工建议）
-  - 混合对话状态机（5–10 轮收敛控制、自由文本多槽位合并、追问树跳转、缺失要素反推与必经确认卡片关口）
-  - Excel 模板编解码器（严格对齐 `rule_template_规则模版.xlsx` 10 列导入导出）
-- [x] **验收门槛**：`npx tsc --noEmit` 0 错误、`npm test`（10/10 覆盖 4 条黄金剧本与边界回归）全绿、`cargo check` 0 错误、`npm run build` 成功。
+| 现象 | 根因 | 已落实解法 / 注意事项 |
+| :--- | :--- | :--- |
+| GitHub 推送报 `GH007`（private email） | 本机全局 git 邮箱为私有 Gmail 且账号开启隐私拦截 | 仅在本仓库本地设置 `user.email` 为官方 noreply 地址（`279788387+violetsnowl@users.noreply.github.com`），不动全局配置。 |
+| `npm run tauri:dev` 报 `EBUSY: watch ... underlens_lib.dll` | Vite 默认递归监听项目目录，撞上 Cargo 编译写 DLL 的 Windows 独占锁 | 已在 [vite.config.ts](../vite.config.ts) 配置 `server.watch.ignored: ['**/src-tauri/**']`。 |
+| 本机 `pnpm` 报错 `MODULE_NOT_FOUND` | C 盘全局 `pnpm.CMD` 指向失效缓存目录 | 本项目统一使用 **`npm`**（官方源慢时可加 `--registry=https://registry.npmmirror.com`）。 |
+| `package.json` 的 `"tauri"` 含本机路径 | 遵循本机 `windows-tauri-packaging` 规范指向补丁版 CLI（`E:/devtools/tauri-cli-src/tauri-cli-2.12.1/target/release/cargo-tauri.exe`，规避 WinError 1314 符号链接限制） | 在本机直接跑 `npm run tauri:dev` / `npm run tauri:build` 即可；若换其他电脑开发，将该脚本改为 `tauri` 或装 `@tauri-apps/cli`。 |
+| 规则表 R676–678 把吸烟/饮酒塞入疾病列 | 原始业务规则表上游结构遗留 | 状态机将 `是否吸烟` / `是否饮酒` 严格隔离在生活习惯槽位，严禁直接塞入 `diseases` 数组触发误拒。 |
 
-### Milestone 2 · 顶层工作台壳层 + 类 CC-Switch 模型配置中心 + 客户端完整闭环（已完成 ✅）
-- [x] 设计沉稳、克制、有专业金融保险质感的双端工作台 UI（顶部视图切换「客户预核保端 / 核保后台」+ 右上角快捷模型状态/配置抽屉）。
-- [x] 实现 **AI 模型配置中心（类 CC-Switch）**：多 Profile 卡片切换（DeepSeek、通义千问 VL、OpenAI 兼容聚合网关、自定义接口 + 自由新增/删除）、编辑 Base URL / API Key / 对话与视觉模型名 / 自定义请求头、一键 Ping 测速、离线演示兜底模式切换。
-- [x] 实现客户端完整闭环：
-  - 险种筛选与产品选择页
-  - 混合多轮对话窗（官方开场白、消息微标 `AI 生成·仅供参考`、追问树快捷选项胶囊、`pdfjs-dist` 体检报告 PDF/图片上传与多模态解析 + 爱康国宾样本一键载入）
-  - 结构化「核保要素确认卡片」（手动修订与 BMI/血压分级实时联动）
-  - 预核保结果展示区（结论徽章、命中规则溯源、未收录异常提示、带权威出处的医学科普卡、所需核保资料清单与缺失影响提示、按需勾选+附加销售电子名片的咨询单导出与留痕入库）。
+---
 
-### Milestone 3 · 核保后台完整闭环 + 标准 17+4 PDF 报告导出（已完成 ✅）
-- [x] 后台左侧 4 栏菜单：`概览 / 规则库 / 产品管理 / 核保结论管理`（逻辑层 `adminHelpers.ts` / `jsonRuleCodec.ts` 与视图层解耦，便于后续独立 UI 重构）。
-- [x] 无代码规则库：多维筛选、启停/删除、分页、左右双栏无代码编辑器（AND 条件组 + OR 条件组 + 交互式实时条件自测沙箱）、Excel 10 列模板 & JSON 规则包增量/覆写热替换、一键重置 677 条清洗基线。
-- [x] 产品管理：支持增删改、上下架及防癌险等险种扩展，实时显示关联规则条数。
-- [x] 核保结论管理与人工复核台：全量留痕台账检索、原始多轮对话审计回放、核保员人工确认/改判结论/登记工单号与批注。
-- [x] 1:1 复刻 `核保结论报告模版.pdf`（精确 17 主表字段 + 4 列命中子表）的 A4 矢量打印 PDF 导出与独立 HTML 归档。
+## 5. 已知问题与风险清单
 
-### Milestone 3.5（插入专项）· UI/UX 视觉体系重构（待用户启动）
-- [ ] 在全业务功能闭环稳固基础上，针对双端工作台统一开展视觉与交互重塑（脱去基础 Tailwind 模板感，建立金融级克制秩序与专属视觉识别），保持 `src/core/` 与 `src/services/` 零改动。
-
-### Milestone 4 · 实机联调、真 Key 验测、桌面打包与课程文档定稿
-- [ ] 接入真实 API Key 实测多轮对话与爱康国宾 `体检报告.pdf` 多模态抽取准确率（目标 ≥ 90%）。
-- [ ] 全链路跑通 4 条黄金验收剧本（含断网离线兜底演练），生成全险种「标准体 + 非标体」PDF 报告样本。
-- [ ] 打包独立 Windows `.exe` 安装包验证双击即开；视时间余量产出 Android `.apk`。
-- [ ] 产出最终交付文档 `docs/REQUIREMENT.md` 与 `docs/DESIGN.md`，更新 `README.md`。
+1. **视觉体验待重构**：现有 UI 为功能验证期基础 Tailwind 样式，用户已明确不满意，需在 Milestone 3.5 做彻底重设计。
+2. **远端大模型尚未真 Key 实测**：目前仅跑通了本地确定性抽槽与官方爱康国宾体检单离线真值兜底；真实 LLM/VLM 的 JSON 稳定性、多模态识别精度及各家网关兼容性待 Milestone 4 填入用户 Key 后实测校准。
+3. **前端构建包体积偏大**：`vite build` 主 JS 产物约 1.77 MB（含 `xlsx`、`pdfjs-dist` 与静态打包的 677 条规则 JSON），后续可在桌面端做按需分包/懒加载优化。
+4. **出包与真机打印未实测**：`npm run tauri:build` 打 Windows `.exe` 安装包以及 WebView2 内调用 `window.print()` 另存 17+4 矢量 PDF 尚未做实机验证；E 盘当前余量约 43 GB，首次 release 编译 `src-tauri/target` 预计占用 3–5 GB。
+5. **最终交付文档待写**：课程四件套中的 `docs/REQUIREMENT.md`、`docs/DESIGN.md` 与全险种「标体+非标体」PDF 样本尚未产出。

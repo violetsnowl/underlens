@@ -143,7 +143,7 @@
   - [src-tauri/src/ai_proxy.rs](../src-tauri/src/ai_proxy.rs)：实现桌面端零 CORS OpenAI-Compatible 请求代理与一键测速 Ping 命令。
 - **纯确定性领域层（`src/core/`）**：
   - 完成 `types.ts`、`seedData.ts`、`dsl.ts`（支持 Slide 33 的 AND + OR 双组复合求值）、`normalizer.ts`、`engine.ts`（13 病决策树优先 + 677 规则兜底 + 未收录异常转人工建议）、`stateMachine.ts`（5–10 轮混合收敛）、`excelCodec.ts`（10 列模板无损编解码）、`reportContract.ts`（17+4 契约与手机号脱敏）。
-- **验证证据**：`cargo check` 0 error / 0 warning；`tsc --noEmit` 0 error；`vitest run` 10/10 全通过（含 4 条黄金验收剧本与脏数据回归保护）；Git 提交 `045baf7`。
+- **验证证据**：`cargo check` 0 error / 0 warning；`tsc --noEmit` 0 error；`vitest run` 10/10 全通过（含 4 条黄金验收剧本与脏数据回归保护）。
 
 ---
 
@@ -153,7 +153,7 @@
 - **客户端全链路闭环**：
   - [src/services/pdfExamParser.ts](../src/services/pdfExamParser.ts)：基于 `pdfjs-dist` 实现体检 PDF 全页文本层抽取 + 前 4 页高清图像渲染，兼顾纯文本 LLM 与多模态 VLM。
   - [src/components/ClientWorkspace.tsx](../src/components/ClientWorkspace.tsx)、[FactsConfirmationCard.tsx](../src/components/FactsConfirmationCard.tsx)、[DecisionResultPanel.tsx](../src/components/DecisionResultPanel.tsx)、[ConsultationExportModal.tsx](../src/components/ConsultationExportModal.tsx)：跑通险种选品 → 混合对话（官方开场白 + `AI 生成·仅供参考` 微标 + 追问树选项胶囊 + 体检单上传）→ 必经确认卡片（BMI/高血压分级自动联动）→ 预核保结论溯源 + 权威出处医学科普 + 资料清单与缺失影响 + 可选附加销售电子名片的咨询单导出。
-- **桌面联调问题修复**：修复 Windows 下 Vite 监听 `src-tauri/target/debug/deps/underlens_lib.dll` 触发 `EBUSY` 文件锁崩溃问题，在 [vite.config.ts](../vite.config.ts) 补齐 `server.watch.ignored: ['**/src-tauri/**']`；Git 提交 `6d1bfa9`、`f75750b`。
+- **桌面联调问题修复**：修复 Windows 下 Vite 监听 `src-tauri/target/debug/deps/underlens_lib.dll` 触发 `EBUSY` 文件锁崩溃问题，在 [vite.config.ts](../vite.config.ts) 补齐 `server.watch.ignored: ['**/src-tauri/**']`。
 
 ---
 
