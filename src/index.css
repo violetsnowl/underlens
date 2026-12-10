@@ -64,42 +64,27 @@ button:not(:disabled) {
     background: #ffffff !important;
   }
 
-  body.printing-uw-report * {
-    visibility: hidden;
+  /* 页面上有待打印的报告时只排报告本身：其余元素不占版面，避免多出空白页；
+     祖先容器一并拆除，避免弹窗的滚动区与遮罩截断内容 */
+  body:has(.print-report-sheet) *:not(:has(.print-report-sheet), .print-report-sheet, .print-report-sheet *) {
+    display: none !important;
   }
 
-  body.printing-uw-report .print-report-overlay,
-  body.printing-uw-report .print-report-container,
-  body.printing-uw-report .print-report-scroll,
-  body.printing-uw-report #underlens-print-report-sheet,
-  body.printing-uw-report #underlens-print-report-sheet * {
-    visibility: visible;
+  body *:has(.print-report-sheet) {
+    display: contents !important;
   }
 
-  body.printing-uw-report .print-report-overlay {
-    position: static !important;
-    background: #ffffff !important;
-    padding: 0 !important;
-  }
-
-  body.printing-uw-report .print-report-container,
-  body.printing-uw-report .print-report-scroll {
-    max-height: none !important;
-    overflow: visible !important;
-    border: none !important;
-    background: #ffffff !important;
-    padding: 0 !important;
-  }
-
-  body.printing-uw-report #underlens-print-report-sheet {
-    position: absolute;
-    left: 0;
-    top: 0;
+  .print-report-sheet {
     width: 100% !important;
     max-width: none !important;
-    min-height: auto !important;
-    border: none !important;
-    padding: 0 !important;
+    min-height: 0 !important;
     margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+  }
+
+  .print-report-sheet tr,
+  .print-report-sheet .print-keep-together {
+    break-inside: avoid;
   }
 }

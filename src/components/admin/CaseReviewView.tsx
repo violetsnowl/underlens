@@ -92,15 +92,21 @@ export function CaseReviewView({
     );
     setRevTransfer(selectedCase.transferToHuman);
     setRevNote(selectedCase.reviewNote || '');
+  }, [selectedCase]);
+
+  // 仅在切换案件时清空提示并重载对话：保存复核会更新案件对象，若跟随其变化，成功提示会被立即清掉
+  const selectedSessionId = selectedCase?.sessionId;
+  useEffect(() => {
     setReviewFeedback(null);
+    if (!selectedSessionId) return;
 
     setLoadingMsgs(true);
     repository
-      .listMessages(selectedCase.sessionId)
+      .listMessages(selectedSessionId)
       .then(setSessionMessages)
       .catch(() => setSessionMessages([]))
       .finally(() => setLoadingMsgs(false));
-  }, [selectedCase]);
+  }, [selectedCaseNo, selectedSessionId]);
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();

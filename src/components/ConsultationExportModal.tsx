@@ -250,86 +250,88 @@ export function ConsultationExportModal({
         )}
 
         {/* 咨询单实时预览 */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs bg-white">
-          <div className="border-b border-slate-200 pb-3 flex items-center justify-between">
-            <div>
-              <h4 className="text-base font-semibold text-slate-900">
-                核镜 UnderLens · 智能预核保参考咨询单
-              </h4>
-              <div className="text-slate-500 mt-0.5">
-                咨询产品：{product.name}（{product.code} · {product.productType}）
-              </div>
-            </div>
-            <ConclusionBadge conclusion={decision.finalConclusion} size="lg" />
-          </div>
-
-          <div className="p-3 rounded-lg bg-[#F8FAFC] border border-slate-200 text-slate-700 leading-relaxed">
-            <strong>核保要素摘要：</strong>
-            {formatFactsSummary(facts)}
-          </div>
-
-          {includeConclusion && (
-            <div className="space-y-2">
-              <h5 className="font-semibold text-slate-900">一、预核保参考结论与规则溯源</h5>
-              <div className="text-slate-700">
-                加费信息：{decision.extraRateInfo} ｜ 除外部位：{decision.exclusionPartsText} ｜ 延期月数：{decision.deferMonthsInfo}
-              </div>
-              {decision.matchedRules.map((r) => (
-                <div key={r.ruleCode} className="p-2.5 rounded border border-slate-200">
-                  <span className="font-mono text-slate-600 mr-1.5">[{r.ruleCode}]</span>
-                  <strong>{r.ruleName}</strong>：{r.description}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {includePopCards && decision.popCards.length > 0 && (
-            <div className="space-y-2">
-              <h5 className="font-semibold text-slate-900">二、医学科普参考</h5>
-              {decision.popCards.map((c) => (
-                <div key={c.diseaseName} className="p-2.5 rounded border border-slate-200 space-y-1">
-                  <div className="font-medium text-slate-900">{c.diseaseName}</div>
-                  <p className="text-slate-700">{c.summary}</p>
-                  <div className="text-[11px] text-slate-500">
-                    来源：{c.authoritySource} · 更新时间 {c.updatedAt}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {includeDocList && decision.requiredDocsSummary.length > 0 && (
-            <div className="space-y-2">
-              <h5 className="font-semibold text-slate-900">三、正式投保建议准备资料</h5>
-              {decision.requiredDocsSummary.map((d) => (
-                <div key={d.disease} className="p-2.5 rounded border border-slate-200">
-                  <div className="font-medium text-slate-900">{d.disease}</div>
-                  <div className="text-slate-700 mt-0.5">{d.docs.join('；')}</div>
-                  <div className="text-[11px] text-amber-800 mt-1">缺失影响：{d.missingImpact}</div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="text-[11px] text-slate-500 border-t border-slate-200 pt-2">
-            免责声明：{decision.disclaimer}
-          </div>
-
-          {includeSalesCard && (
-            <div className="p-4 rounded-xl bg-[#F0F6FC] border border-[#0F4C81]/30 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex-1 overflow-y-auto bg-white">
+          <div className="print-report-sheet p-6 space-y-4 text-xs">
+            <div className="border-b border-slate-200 pb-3 flex items-center justify-between">
               <div>
-                <div className="text-sm font-semibold text-[#0F4C81]">
-                  {cardDraft.name} · <span className="font-normal text-slate-700">{cardDraft.title}</span>
+                <h4 className="text-base font-semibold text-slate-900">
+                  核镜 UnderLens · 智能预核保参考咨询单
+                </h4>
+                <div className="text-slate-500 mt-0.5">
+                  咨询产品：{product.name}（{product.code} · {product.productType}）
                 </div>
-                <div className="text-xs text-slate-600 mt-0.5">{cardDraft.company}</div>
-                <div className="text-[11px] text-slate-500 mt-1">{cardDraft.slogan}</div>
               </div>
-              <div className="text-right text-xs text-slate-700 tabular-nums">
-                <div>电话：{cardDraft.phone}</div>
-                <div>微信：{cardDraft.wechat}</div>
-              </div>
+              <ConclusionBadge conclusion={decision.finalConclusion} size="lg" />
             </div>
-          )}
+
+            <div className="p-3 rounded-lg bg-[#F8FAFC] border border-slate-200 text-slate-700 leading-relaxed">
+              <strong>核保要素摘要：</strong>
+              {formatFactsSummary(facts)}
+            </div>
+
+            {includeConclusion && (
+              <div className="space-y-2">
+                <h5 className="font-semibold text-slate-900">一、预核保参考结论与规则溯源</h5>
+                <div className="text-slate-700">
+                  加费信息：{decision.extraRateInfo} ｜ 除外部位：{decision.exclusionPartsText} ｜ 延期月数：{decision.deferMonthsInfo}
+                </div>
+                {decision.matchedRules.map((r) => (
+                  <div key={r.ruleCode} className="print-keep-together p-2.5 rounded border border-slate-200">
+                    <span className="font-mono text-slate-600 mr-1.5">[{r.ruleCode}]</span>
+                    <strong>{r.ruleName}</strong>：{r.description}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {includePopCards && decision.popCards.length > 0 && (
+              <div className="space-y-2">
+                <h5 className="font-semibold text-slate-900">二、医学科普参考</h5>
+                {decision.popCards.map((c) => (
+                  <div key={c.diseaseName} className="print-keep-together p-2.5 rounded border border-slate-200 space-y-1">
+                    <div className="font-medium text-slate-900">{c.diseaseName}</div>
+                    <p className="text-slate-700">{c.summary}</p>
+                    <div className="text-[11px] text-slate-500">
+                      来源：{c.authoritySource} · 更新时间 {c.updatedAt}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {includeDocList && decision.requiredDocsSummary.length > 0 && (
+              <div className="space-y-2">
+                <h5 className="font-semibold text-slate-900">三、正式投保建议准备资料</h5>
+                {decision.requiredDocsSummary.map((d) => (
+                  <div key={d.disease} className="print-keep-together p-2.5 rounded border border-slate-200">
+                    <div className="font-medium text-slate-900">{d.disease}</div>
+                    <div className="text-slate-700 mt-0.5">{d.docs.join('；')}</div>
+                    <div className="text-[11px] text-amber-800 mt-1">缺失影响：{d.missingImpact}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="text-[11px] text-slate-500 border-t border-slate-200 pt-2">
+              免责声明：{decision.disclaimer}
+            </div>
+
+            {includeSalesCard && (
+              <div className="print-keep-together p-4 rounded-xl bg-[#F0F6FC] border border-[#0F4C81]/30 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-semibold text-[#0F4C81]">
+                    {cardDraft.name} · <span className="font-normal text-slate-700">{cardDraft.title}</span>
+                  </div>
+                  <div className="text-xs text-slate-600 mt-0.5">{cardDraft.company}</div>
+                  <div className="text-[11px] text-slate-500 mt-1">{cardDraft.slogan}</div>
+                </div>
+                <div className="text-right text-xs text-slate-700 tabular-nums">
+                  <div>电话：{cardDraft.phone}</div>
+                  <div>微信：{cardDraft.wechat}</div>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* 底部导出动作 */}

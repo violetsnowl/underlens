@@ -32,18 +32,6 @@ export function UnderwritingReportModal({
 
   if (!open) return null;
 
-  const handlePrintPdf = () => {
-    document.body.classList.add('printing-uw-report');
-    const cleanup = () => {
-      document.body.classList.remove('printing-uw-report');
-      window.removeEventListener('afterprint', cleanup);
-    };
-    window.addEventListener('afterprint', cleanup);
-    window.print();
-    // 兜底移除 class，防止某些环境未触发 afterprint
-    setTimeout(cleanup, 1500);
-  };
-
   const handleDownloadStandaloneHtml = () => {
     const ruleRowsHtml =
       record.matchedRules.length > 0
@@ -114,12 +102,12 @@ export function UnderwritingReportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/45 flex items-center justify-center p-4 print-report-overlay"
+      className="fixed inset-0 z-50 bg-slate-950/45 flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white rounded-xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden print-report-container">
+      <div className="bg-white rounded-xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* 操作顶栏（打印时自动隐藏） */}
         <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-[#F8FAFC] no-print">
           <div>
@@ -151,7 +139,7 @@ export function UnderwritingReportModal({
             </button>
             <button
               type="button"
-              onClick={handlePrintPdf}
+              onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs font-medium bg-[#0F4C81] text-white hover:bg-[#0B3B66]"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -169,10 +157,9 @@ export function UnderwritingReportModal({
         </div>
 
         {/* 1:1 复刻 A4 标准公文报表纸张 */}
-        <div className="flex-1 overflow-y-auto bg-slate-100 p-6 print-report-scroll">
+        <div className="flex-1 overflow-y-auto bg-slate-100 p-6">
           <article
-            id="underlens-print-report-sheet"
-            className="bg-white mx-auto max-w-[794px] min-h-[1000px] px-10 py-10 border border-slate-300 text-[#111827] text-[13px] leading-relaxed"
+            className="print-report-sheet bg-white mx-auto max-w-[794px] min-h-[1000px] px-10 py-10 border border-slate-300 text-[#111827] text-[13px] leading-relaxed"
           >
             <h1 className="text-center text-[22px] font-bold tracking-wide mb-7">
               核保结论报告

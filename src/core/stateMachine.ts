@@ -106,9 +106,9 @@ export function extractFactsFromUserText(
   }
 
   // 2) 性别
-  if (/(?:^|[\s，,。；;])(?:男|男性|先生|小伙)/.test(trimmed)) {
+  if (/(?:^|[\s，,。；;]|岁的?)(?:男|男性|先生|小伙)/.test(trimmed)) {
     patch.gender = '男';
-  } else if (/(?:^|[\s，,。；;])(?:女|女性|女士|小姐)/.test(trimmed)) {
+  } else if (/(?:^|[\s，,。；;]|岁的?)(?:女|女性|女士|小姐)/.test(trimmed)) {
     patch.gender = '女';
   }
 

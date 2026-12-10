@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { formatGroupsToDsl, parseConditionExpr } from './dsl';
+import { formatClauseToDsl, formatGroupsToDsl, parseConditionExpr } from './dsl';
 import type { RuleRecord } from './types';
 
 export const EXCEL_TEMPLATE_HEADERS = [
@@ -192,4 +192,83 @@ export function parseRulesFromExcelBuffer(
   }
 
   return { rules, errors, skippedHintRows };
+}
+
+export interface ReconciledImport {
+  rules: RuleRecord[];
+  updated: number;
+  added: number;
+  /** 文件内险种、条件、结论完全相同而被后一行覆盖的行数 */
+  collapsed: number;
+}
+
+/**
+ * 将 Excel 导入的规则与现有规则库对应起来。
+ * 10 列模板没有规则编号，若直接按新编号写入，同一条规则会重复存在，加费比例也会重复累加。
+ * 依次按「险种+条件+结论」「险种+条件」「险种+名称」匹配；匹配到的沿用原编号、来源与启停状态。
+ */
+export function reconcileImportedRules(
+  existing: RuleRecord[],
+  incoming: RuleRecord[],
+  codePrefix = 'UW-XLS'
+): ReconciledImport {
+  const conditionKey = (r: RuleRecord): string => {
+    const and = r.andClauses.map(formatClauseToDsl).sort();
+    const or = r.orClauses.map(formatClauseToDsl).sort();
+    return JSON.stringify([r.productType, and, or]);
+  };
+  const fullKey = (r: RuleRecord): string => JSON.stringify([conditionKey(r), r.conclusion]);
+  const nameKey = (r: RuleRecord): string => JSON.stringify([r.productType, r.ruleName]);
+
+  const unique = new Map<string, RuleRecord>();
+  for (const r of incoming) unique.set(fullKey(r), r);
+  const rows = Array.from(unique.values());
+
+  // 每条现有规则只能被匹配一次；先完成最精确的一轮，再放宽条件
+  const matched = new Map<RuleRecord, RuleRecord>();
+  const claimed = new Set<string>();
+  for (const keyOf of [fullKey, conditionKey, nameKey]) {
+    const index = new Map<string, RuleRecord>();
+    for (const r of existing) {
+      if (!claimed.has(r.ruleCode) && !index.has(keyOf(r))) index.set(keyOf(r), r);
+    }
+    for (const row of rows) {
+      if (matched.has(row)) continue;
+      const target = index.get(keyOf(row));
+      if (target && !claimed.has(target.ruleCode)) {
+        matched.set(row, target);
+        claimed.add(target.ruleCode);
+      }
+    }
+  }
+
+  // 新规则接着现有最大编号往后排，避免覆盖此前导入的其他规则
+  let seq = 0;
+  for (const r of existing) {
+    if (!r.ruleCode.startsWith(`${codePrefix}-`)) continue;
+    const n = Number(r.ruleCode.slice(codePrefix.length + 1));
+    if (Number.isInteger(n) && n > seq) seq = n;
+  }
+
+  const rules = rows.map((row) => {
+    const target = matched.get(row);
+    if (target) {
+      return {
+        ...row,
+        ruleCode: target.ruleCode,
+        source: target.source,
+        sourceExcelRow: target.sourceExcelRow,
+        enabled: target.enabled,
+      };
+    }
+    seq += 1;
+    return { ...row, ruleCode: `${codePrefix}-${String(seq).padStart(3, '0')}` };
+  });
+
+  return {
+    rules,
+    updated: matched.size,
+    added: rows.length - matched.size,
+    collapsed: incoming.length - rows.length,
+  };
 }

@@ -12,7 +12,11 @@ import {
 } from 'lucide-react';
 import { filterRules, generateNextRuleCode } from '@/core/adminHelpers';
 import { formatRuleHumanSummary } from '@/core/dsl';
-import { exportRulesToExcelBytes, parseRulesFromExcelBuffer } from '@/core/excelCodec';
+import {
+  exportRulesToExcelBytes,
+  parseRulesFromExcelBuffer,
+  reconcileImportedRules,
+} from '@/core/excelCodec';
 import { exportRulesToJsonPack, parseRulesFromJsonText } from '@/core/jsonRuleCodec';
 import type { RuleRecord } from '@/core/types';
 import { ConclusionBadge } from '../ConclusionBadge';
@@ -125,16 +129,19 @@ export function RuleLibraryView({
         });
         return;
       }
+      const merged = reconcileImportedRules(rules, res.rules);
       if (importMode === 'replace') {
-        await onReplaceAll(res.rules);
+        await onReplaceAll(merged.rules);
       } else {
-        await onImportMerge(res.rules);
+        await onImportMerge(merged.rules);
       }
+      const collapsedNote =
+        merged.collapsed > 0 ? `，合并文件内重复 ${merged.collapsed} 行` : '';
       const errNote =
         res.errors.length > 0 ? `（跳过 ${res.errors.length} 行错误，首条：第${res.errors[0].rowNumber}行 ${res.errors[0].message}）` : '';
       setFeedback({
         ok: true,
-        text: `Excel ${importMode === 'replace' ? '整库替换' : '增量导入'}成功：载入 ${res.rules.length} 条规则${errNote}`,
+        text: `Excel ${importMode === 'replace' ? '整库替换' : '增量导入'}成功：更新 ${merged.updated} 条，新增 ${merged.added} 条${collapsedNote}${errNote}`,
       });
     } catch (err) {
       setFeedback({ ok: false, text: `读取 Excel 异常：${err instanceof Error ? err.message : String(err)}` });

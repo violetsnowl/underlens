@@ -160,6 +160,15 @@ describe('数据归一化与脏数据排雷回归保护', () => {
     expect(res.finalConclusion).toBe('标准体承保');
   });
 
+  it('回归性别识别：年龄后直接写性别也能识别', () => {
+    const genderOf = (text: string) => extractFactsFromUserText(text, createInitialFacts()).gender;
+    expect(genderOf('35岁男，2类职业，轻度脂肪肝，不抽烟不喝酒')).toBe('男');
+    expect(genderOf('28周岁女性，1类职业')).toBe('女');
+    expect(genderOf('40岁的男士')).toBe('男');
+    expect(genderOf('35岁，女，1类职业')).toBe('女');
+    expect(genderOf('35岁，2类职业')).toBeUndefined();
+  });
+
   it('回归血压单位误读：mmHg / 毫米汞柱不会被当成结节最大径', () => {
     const diameterOf = (text: string) =>
       extractFactsFromUserText(text, createInitialFacts()).noduleMaxDiameterMm;
