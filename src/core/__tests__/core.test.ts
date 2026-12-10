@@ -178,6 +178,39 @@ describe('数据归一化与脏数据排雷回归保护', () => {
     const res = evaluateUnderwriting({ productType: '健康险', facts, rules: ALL_RULES });
     expect(res.matchedRules.map((r) => r.ruleCode)).toContain('UW-CC-003');
   });
+
+  it('回归分级串位：高血压分级与结节 TI-RADS 分级各归各位', () => {
+    const gradesOf = (text: string, diseases: string[] = []) => {
+      const patch = extractFactsFromUserText(text, { ...createInitialFacts(), diseases });
+      return { nodule: patch.tiRadsGrade, hypertension: patch.diseaseGrade };
+    };
+
+    // 两种病同时出现，顺序与写法不同
+    const both = { nodule: 3, hypertension: 2 };
+    expect(gradesOf('高血压2级，甲状腺结节TI-RADS 3级')).toEqual(both);
+    expect(gradesOf('甲状腺结节TI-RADS 3级，高血压2级')).toEqual(both);
+    expect(gradesOf('甲状腺结节3级高血压2级')).toEqual(both);
+    expect(gradesOf('2级高血压和3级的甲状腺结节')).toEqual(both);
+    expect(gradesOf('高血压 2级 甲状腺结节 3级')).toEqual(both);
+    expect(gradesOf('甲状腺结节和2级高血压')).toEqual({ nodule: undefined, hypertension: 2 });
+    expect(gradesOf('甲状腺结节和 2 级 高血压')).toEqual({ nodule: undefined, hypertension: 2 });
+    expect(gradesOf('高血压，甲状腺结节TI-RADS分级为3级')).toEqual({ nodule: 3, hypertension: undefined });
+
+    // 只提到一种病，或在追问中只回答分级
+    expect(gradesOf('有高血压，医生说是1级')).toEqual({ nodule: undefined, hypertension: 1 });
+    expect(gradesOf('3级', ['甲状腺结节'])).toEqual({ nodule: 3, hypertension: undefined });
+    expect(gradesOf('2级', ['高血压'])).toEqual({ nodule: undefined, hypertension: 2 });
+    expect(gradesOf('3级')).toEqual({ nodule: undefined, hypertension: undefined });
+
+    // 先说高血压分级时，TI-RADS 4 级仍须命中拒保规则
+    const facts = mergeCustomerFacts(
+      createInitialFacts(),
+      extractFactsFromUserText('高血压2级，甲状腺结节TI-RADS 4级', createInitialFacts())
+    );
+    const res = evaluateUnderwriting({ productType: '健康险', facts, rules: ALL_RULES });
+    expect(res.matchedRules.map((r) => r.ruleCode)).toContain('UW-CC-004');
+    expect(res.finalConclusion).toBe('拒保');
+  });
 });
 
 describe('4 条黄金实机验收剧本端到端验证', () => {

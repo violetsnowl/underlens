@@ -57,6 +57,35 @@ export function createInitialDialogState(): DialogMachineState {
   };
 }
 
+type GradeOwner = 'nodule' | 'hypertension';
+
+function toGradeOwner(subject: string): GradeOwner {
+  return subject === '高血压' ? 'hypertension' : 'nodule';
+}
+
+/**
+ * 判断一处「N级」说的是结节还是高血压：先看紧挨着的病名（前置「高血压2级」或后置「2级高血压」），
+ * 再取前文最近、后文最近的病名，句中都没提到时才按会话已登记的疾病判断
+ */
+function resolveGradeOwner(
+  before: string,
+  after: string,
+  knownDiseases: string[]
+): GradeOwner | null {
+  const adjacent =
+    /(TI-?RADS|结节|高血压)\s*(?:分级|等级)?\s*(?:为|是|[:：])?\s*$/i.exec(before) ||
+    /^\s*的?\s*(?:甲状腺)?(TI-?RADS|结节|高血压)/i.exec(after);
+  if (adjacent) return toGradeOwner(adjacent[1]);
+
+  const subjects = /TI-?RADS|结节|高血压/gi;
+  const nearest = before.match(subjects)?.at(-1) ?? after.match(subjects)?.[0];
+  if (nearest) return toGradeOwner(nearest);
+
+  if (knownDiseases.includes('甲状腺结节')) return 'nodule';
+  if (knownDiseases.includes('高血压')) return 'hypertension';
+  return null;
+}
+
 /**
  * 确定性本地中文信息抽取器（既支撑零联网的离线演示兜底，也可在调用 LLM 前做零延迟预抽取与校验）
  */
@@ -156,19 +185,15 @@ export function extractFactsFromUserText(
   const dbpMatch = /(?:舒张压|低压)\s*[:：]?\s*(\d{2,3})/.exec(trimmed);
   if (dbpMatch) patch.diastolicBp = Number(dbpMatch[1]);
 
-  // 7) 甲状腺结节 TI-RADS 分级与结节最大径
-  const tiradsMatch = /(?:TI-?RADS|分级)?\s*([1-5])\s*级/i.exec(trimmed);
-  if (tiradsMatch) {
-    const g = Number(tiradsMatch[1]);
-    if (
-      trimmed.includes('结节') ||
-      trimmed.toUpperCase().includes('TI-RADS') ||
-      currentFacts.diseases.includes('甲状腺结节')
-    ) {
-      patch.tiRadsGrade = g;
-    } else if (trimmed.includes('高血压') || currentFacts.diseases.includes('高血压')) {
-      patch.diseaseGrade = g;
-    }
+  // 7) 甲状腺结节 TI-RADS 分级、高血压分级与结节最大径
+  for (const m of trimmed.matchAll(/([1-5])\s*级/g)) {
+    const owner = resolveGradeOwner(
+      trimmed.slice(0, m.index),
+      trimmed.slice(m.index + m[0].length),
+      currentFacts.diseases
+    );
+    if (owner === 'nodule') patch.tiRadsGrade ??= Number(m[1]);
+    else if (owner === 'hypertension') patch.diseaseGrade ??= Number(m[1]);
   }
   // 排除血压单位 mmHg / 毫米汞柱，避免把舒张压当成结节直径
   const mmMatch = /(\d+(?:\.\d+)?)\s*(?:mm|毫米)(?!\s*(?:Hg|汞柱))/i.exec(trimmed);
