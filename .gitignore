@@ -1,0 +1,43 @@
+# 环境变量与敏感密钥（严禁将大模型 API Key 提交到仓库）
+.env
+.env.local
+.env.*.local
+
+# Node / 前端 / Electron 构建产物与依赖
+node_modules/
+dist/
+dist-main/
+release/
+out/
+.vite/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Python 虚拟环境与缓存（若团队采用 FastAPI 方案）
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# 本地 SQLite 数据库文件、运行时数据与临时导出
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+tmp/
+exports/
+
+# 编辑器与操作系统杂项
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
