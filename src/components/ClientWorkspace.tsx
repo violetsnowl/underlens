@@ -267,6 +267,7 @@ export function ClientWorkspace({
     extractedText: string;
     pageImagesBase64: string[];
     pageCount: number;
+    loadOfficialSample?: boolean;
   }) => {
     if (!selectedProduct) return;
     const now = formatLocalDateTime();
@@ -287,9 +288,11 @@ export function ClientWorkspace({
       fileName: params.fileName,
       extractedPdfText: params.extractedText,
       pageImagesBase64: params.pageImagesBase64,
+      loadOfficialSample: params.loadOfficialSample,
     });
 
-    const nextFacts = mergeCustomerFacts(facts, extracted.factsPatch);
+    const reportFacts = extracted.factsPatch;
+    const nextFacts = mergeCustomerFacts(facts, reportFacts);
     const nextTurn = turnCount + 1;
     const action = computeNextDialogAction({
       productType: selectedProduct.productType,
@@ -301,16 +304,19 @@ export function ClientWorkspace({
     });
 
     const highlightLines = [
-      `已完成体检报告《${params.fileName}》解析（${extracted.providerLabel}）：`,
-      nextFacts.heightCm && nextFacts.weightKg
+      extracted.reviewNotice
+        ? `体检报告《${params.fileName}》未能完整识别（${extracted.providerLabel}）：`
+        : `已完成体检报告《${params.fileName}》解析（${extracted.providerLabel}）：`,
+      (reportFacts.heightCm || reportFacts.weightKg) && nextFacts.heightCm && nextFacts.weightKg
         ? `· 体格指标：身高 ${nextFacts.heightCm}cm，体重 ${nextFacts.weightKg}kg，BMI ${nextFacts.bmi ?? '-'}`
         : null,
-      nextFacts.systolicBp && nextFacts.diastolicBp
-        ? `· 血压：${nextFacts.systolicBp}/${nextFacts.diastolicBp} mmHg`
+      reportFacts.systolicBp && reportFacts.diastolicBp
+        ? `· 血压：${reportFacts.systolicBp}/${reportFacts.diastolicBp} mmHg`
         : null,
-      nextFacts.rawAnomalies.length > 0
-        ? `· 检出阳性异常：${nextFacts.rawAnomalies.join('、')}`
+      reportFacts.rawAnomalies?.length
+        ? `· 检出阳性异常：${reportFacts.rawAnomalies.join('、')}`
         : null,
+      extracted.reviewNotice ? `· ${extracted.reviewNotice}` : null,
       '',
       action.assistantPrompt,
     ]
@@ -374,9 +380,10 @@ export function ClientWorkspace({
     try {
       await applyExamReportExtraction({
         fileName: OFFICIAL_EXAM_REPORT_TRUTH.fileName,
-        extractedText: `${OFFICIAL_EXAM_REPORT_TRUTH.institution} 胰腺回声增强 轻至中度脂肪肝 QRS时限增宽`,
+        extractedText: '',
         pageImagesBase64: [],
         pageCount: 8,
+        loadOfficialSample: true,
       });
     } finally {
       setBusyText(null);

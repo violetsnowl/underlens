@@ -173,3 +173,14 @@
   - `npm test`（`core.test.ts` 10 项 + `admin.test.ts` 4 项）：**14 / 14 全通过**；
   - `npm run build`（Vite 生产构建）与 `cargo check`（Rust 后端）：全部 0 error 通过。
 
+---
+
+## [2026-12-10] 修复体检报告误判（他人报告被套用官方样本数据）
+
+- **问题**：未配置 Key 或远端调用失败、且离线兜底开启时，文件名含“体检报告”、出现“爱康国宾”或任一典型异常项，就会被当成官方样本，直接填入“李某某”的身高、血压与脂肪肝等数据。
+- **连带问题**：其余报告的本地兜底使用聊天抽取器读取全文。以官方报告实测，会从科普段落与单位中误抽出“糖尿病、饮酒、1 类职业、结节 133mm”。
+- **修复**：
+  - 新增 [src/core/examReport.ts](../src/core/examReport.ts)：官方样本须机构、5 项测量值与 3 项异常结论全部吻合，与文件名无关；本地兜底只读取性别、身高、体重、BMI、血压等带标签的客观数值，并兼容 PDF 文本层的康熙部首字符。
+  - [src/services/aiClient.ts](../src/services/aiClient.ts)：未配 Key、远端失败、模型返回非 JSON 三条回退路径统一改用上述逻辑。
+  - [src/components/ClientWorkspace.tsx](../src/components/ClientWorkspace.tsx)：识别不完整时在对话中明确提示；「载入官方体检样本」按钮改为直接使用预置真值，不再请求远端模型。
+- **验证证据**：新增 9 项回归测试，`npm test` 23 / 23 通过，`npm run typecheck` 与 `npm run build` 0 error；浏览器实测他人报告、改名后的官方 PDF 与样本按钮三条路径均正确，剧本 B 结论不变（加费 15%、除外脂肪肝、建议转人工）。

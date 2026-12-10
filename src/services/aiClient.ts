@@ -1,5 +1,10 @@
 import { invoke } from '@tauri-apps/api/core';
-import { OFFICIAL_EXAM_REPORT_TRUTH } from '@/core/seedData';
+import {
+  buildLocalReadNotice,
+  buildOfficialExamFacts,
+  extractExamMeasurements,
+  isOfficialExamReport,
+} from '@/core/examReport';
 import { extractFactsFromUserText } from '@/core/stateMachine';
 import type { AiProviderProfile, CustomerFacts } from '@/core/types';
 import { isTauriRuntime } from './repository';
@@ -18,6 +23,8 @@ export interface LlmSlotExtractionResult {
   factsPatch: Partial<CustomerFacts>;
   polishedReply?: string;
   warning?: string;
+  /** 识别不完整时须展示给用户的提示 */
+  reviewNotice?: string;
 }
 
 function normalizeCompletionsUrl(baseUrl: string): string {
@@ -264,15 +271,25 @@ export async function extractExamReportWithProvider(params: {
   fileName: string;
   extractedPdfText: string;
   pageImagesBase64: string[];
+  /** 用户主动点击「载入官方体检样本」时为 true，直接使用预置真值，不调用远端 */
+  loadOfficialSample?: boolean;
 }): Promise<LlmSlotExtractionResult> {
   const { profile, offlineFallbackEnabled, fileName, extractedPdfText, pageImagesBase64 } = params;
 
-  // 1) 检查是否命中官方《体检报告.pdf》爱康国宾真值基准（当未配 Key 且开启离线演示兜底时零卡顿演完）
-  const isOfficialSample =
-    fileName.includes('体检报告') ||
-    extractedPdfText.includes('爱康国宾') ||
-    extractedPdfText.includes('胰腺回声增强') ||
-    extractedPdfText.includes('QRS时限增宽');
+  if (params.loadOfficialSample) {
+    return {
+      usedRemoteAi: false,
+      providerLabel: '离线演示兜底（官方爱康国宾体检报告真值解析）',
+      factsPatch: buildOfficialExamFacts(),
+    };
+  }
+
+  // 1) 仅当报告内容与官方《体检报告.pdf》完全吻合时，才允许使用预置真值兜底
+  const isOfficialSample = isOfficialExamReport(extractedPdfText);
+  const readLocally = () => {
+    const measurements = extractExamMeasurements(extractedPdfText);
+    return { factsPatch: measurements, reviewNotice: buildLocalReadNotice(measurements) };
+  };
 
   const canCallVision = Boolean(profile && profile.apiKey.trim() && (profile.visionModel || profile.chatModel).trim());
 
@@ -281,32 +298,15 @@ export async function extractExamReportWithProvider(params: {
       return {
         usedRemoteAi: false,
         providerLabel: '离线演示兜底（官方爱康国宾体检报告真值解析）',
-        factsPatch: {
-          customerName: OFFICIAL_EXAM_REPORT_TRUTH.customerName,
-          gender: OFFICIAL_EXAM_REPORT_TRUTH.gender,
-          heightCm: OFFICIAL_EXAM_REPORT_TRUTH.heightCm,
-          weightKg: OFFICIAL_EXAM_REPORT_TRUTH.weightKg,
-          bmi: OFFICIAL_EXAM_REPORT_TRUTH.bmi,
-          systolicBp: OFFICIAL_EXAM_REPORT_TRUTH.systolicBp,
-          diastolicBp: OFFICIAL_EXAM_REPORT_TRUTH.diastolicBp,
-          diseases: [...OFFICIAL_EXAM_REPORT_TRUTH.diseases],
-          diseaseSeverity: OFFICIAL_EXAM_REPORT_TRUTH.diseaseSeverity,
-          rawAnomalies: [...OFFICIAL_EXAM_REPORT_TRUTH.rawAnomalies],
-          examHighlights: [...OFFICIAL_EXAM_REPORT_TRUTH.examHighlights],
-        },
+        factsPatch: buildOfficialExamFacts(),
       };
     }
 
-    // 通用纯本地文本解析兜底
-    const textPatch = extractFactsFromUserText(extractedPdfText, {
-      diseases: [],
-      rawAnomalies: [],
-      treeAnswers: {},
-    });
+    // 通用本地兜底：只读带标签的客观数值
     return {
       usedRemoteAi: false,
       providerLabel: '本地 PDF 文本层确定性抽取',
-      factsPatch: textPatch,
+      ...readLocally(),
     };
   }
 
@@ -357,30 +357,14 @@ export async function extractExamReportWithProvider(params: {
         usedRemoteAi: false,
         providerLabel: `${profile!.name} 调用失败，已自动切换离线真值兜底`,
         warning: resp.error || `HTTP ${resp.status}`,
-        factsPatch: {
-          customerName: OFFICIAL_EXAM_REPORT_TRUTH.customerName,
-          gender: OFFICIAL_EXAM_REPORT_TRUTH.gender,
-          heightCm: OFFICIAL_EXAM_REPORT_TRUTH.heightCm,
-          weightKg: OFFICIAL_EXAM_REPORT_TRUTH.weightKg,
-          bmi: OFFICIAL_EXAM_REPORT_TRUTH.bmi,
-          systolicBp: OFFICIAL_EXAM_REPORT_TRUTH.systolicBp,
-          diastolicBp: OFFICIAL_EXAM_REPORT_TRUTH.diastolicBp,
-          diseases: [...OFFICIAL_EXAM_REPORT_TRUTH.diseases],
-          diseaseSeverity: OFFICIAL_EXAM_REPORT_TRUTH.diseaseSeverity,
-          rawAnomalies: [...OFFICIAL_EXAM_REPORT_TRUTH.rawAnomalies],
-          examHighlights: [...OFFICIAL_EXAM_REPORT_TRUTH.examHighlights],
-        },
+        factsPatch: buildOfficialExamFacts(),
       };
     }
     return {
       usedRemoteAi: false,
       providerLabel: '本地 PDF 文本层解析（远端 API 失败回退）',
       warning: resp.error || `HTTP ${resp.status}`,
-      factsPatch: extractFactsFromUserText(extractedPdfText, {
-        diseases: [],
-        rawAnomalies: [],
-        treeAnswers: {},
-      }),
+      ...readLocally(),
     };
   }
 
@@ -390,11 +374,7 @@ export async function extractExamReportWithProvider(params: {
       usedRemoteAi: true,
       providerLabel: `${profile!.name} / ${targetModel}`,
       warning: '模型返回非标准 JSON，已回退文本抽取',
-      factsPatch: extractFactsFromUserText(extractedPdfText, {
-        diseases: [],
-        rawAnomalies: [],
-        treeAnswers: {},
-      }),
+      ...readLocally(),
     };
   }
 
