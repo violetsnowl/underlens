@@ -184,3 +184,11 @@
   - [src/services/aiClient.ts](../src/services/aiClient.ts)：未配 Key、远端失败、模型返回非 JSON 三条回退路径统一改用上述逻辑。
   - [src/components/ClientWorkspace.tsx](../src/components/ClientWorkspace.tsx)：识别不完整时在对话中明确提示；「载入官方体检样本」按钮改为直接使用预置真值，不再请求远端模型。
 - **验证证据**：新增 9 项回归测试，`npm test` 23 / 23 通过，`npm run typecheck` 与 `npm run build` 0 error；浏览器实测他人报告、改名后的官方 PDF 与样本按钮三条路径均正确，剧本 B 结论不变（加费 15%、除外脂肪肝、建议转人工）。
+
+---
+
+## [2026-12-10] 修复对话中血压单位被误读为结节直径
+
+- **问题**：对话抽取把 `mmHg` 的前两个字母当成毫米。输入“血压120/80mmHg，甲状腺结节3级，最大径6mm”时，结节最大径被记为 80mm，导致 `UW-CC-003`（TI-RADS 3 级且最大径 ≤10mm，除外责任）无法命中。
+- **修复**：[src/core/stateMachine.ts](../src/core/stateMachine.ts) 抽取结节直径时排除 `mmHg`、`mm Hg` 与“毫米汞柱”。
+- **验证证据**：新增 1 项回归测试（修复前失败、修复后通过），覆盖三种血压单位写法、厘米换算与规则命中；`npm test` 24 / 24 通过，`npm run typecheck` 与 `npm run build` 0 error。

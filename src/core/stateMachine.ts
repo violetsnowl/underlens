@@ -170,7 +170,8 @@ export function extractFactsFromUserText(
       patch.diseaseGrade = g;
     }
   }
-  const mmMatch = /(\d+(?:\.\d+)?)\s*(?:mm|毫米)/i.exec(trimmed);
+  // 排除血压单位 mmHg / 毫米汞柱，避免把舒张压当成结节直径
+  const mmMatch = /(\d+(?:\.\d+)?)\s*(?:mm|毫米)(?!\s*(?:Hg|汞柱))/i.exec(trimmed);
   if (mmMatch) {
     patch.noduleMaxDiameterMm = Number(mmMatch[1]);
   } else {

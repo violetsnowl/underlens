@@ -159,6 +159,25 @@ describe('数据归一化与脏数据排雷回归保护', () => {
     });
     expect(res.finalConclusion).toBe('标准体承保');
   });
+
+  it('回归血压单位误读：mmHg / 毫米汞柱不会被当成结节最大径', () => {
+    const diameterOf = (text: string) =>
+      extractFactsFromUserText(text, createInitialFacts()).noduleMaxDiameterMm;
+    expect(diameterOf('甲状腺结节，血压120/80mmHg')).toBeUndefined();
+    expect(diameterOf('甲状腺结节，血压120/80 mm Hg')).toBeUndefined();
+    expect(diameterOf('甲状腺结节，血压120/80毫米汞柱')).toBeUndefined();
+    expect(diameterOf('血压120/80mmHg，甲状腺结节最大径1.2cm')).toBe(12);
+    expect(diameterOf('甲状腺结节最大径6毫米')).toBe(6);
+
+    // 先说血压再说结节时，仍须命中「TI-RADS 3 级且最大径 ≤10mm」的除外责任规则
+    const facts = mergeCustomerFacts(
+      createInitialFacts(),
+      extractFactsFromUserText('血压120/80mmHg，甲状腺结节3级，最大径6mm', createInitialFacts())
+    );
+    expect(facts.noduleMaxDiameterMm).toBe(6);
+    const res = evaluateUnderwriting({ productType: '健康险', facts, rules: ALL_RULES });
+    expect(res.matchedRules.map((r) => r.ruleCode)).toContain('UW-CC-003');
+  });
 });
 
 describe('4 条黄金实机验收剧本端到端验证', () => {
