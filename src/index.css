@@ -51,10 +51,55 @@ button:not(:disabled) {
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
   .no-print {
     display: none !important;
   }
+
   body {
     background: #ffffff !important;
+  }
+
+  body.printing-uw-report * {
+    visibility: hidden;
+  }
+
+  body.printing-uw-report .print-report-overlay,
+  body.printing-uw-report .print-report-container,
+  body.printing-uw-report .print-report-scroll,
+  body.printing-uw-report #underlens-print-report-sheet,
+  body.printing-uw-report #underlens-print-report-sheet * {
+    visibility: visible;
+  }
+
+  body.printing-uw-report .print-report-overlay {
+    position: static !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+
+  body.printing-uw-report .print-report-container,
+  body.printing-uw-report .print-report-scroll {
+    max-height: none !important;
+    overflow: visible !important;
+    border: none !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+
+  body.printing-uw-report #underlens-print-report-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: auto !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
 }

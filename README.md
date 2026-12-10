@@ -1,7 +1,7 @@
 # 核镜（UnderLens）— 智能预核保工作台
 
 > 《保险运营程序设计与实践》模块 3 · Vibe Coding 实践项目（瑞泰人寿保险有限公司命题）  
-> **当前阶段**：已完成 Milestone 1（Tauri 2 + React/TS + Rust SQLite 骨架与确定性规则引擎）与 Milestone 2（类 CC-Switch 多模型配置中心 + 客户端预核保完整闭环），下一步推进 Milestone 3（核保后台无代码编辑器与 17+4 标准 PDF 导出）
+> **当前阶段**：已完成 Milestone 1–3 全业务闭环（Tauri 2 + Rust SQLite 底座、677 清洗规则 + 13 病追问树引擎、类 CC-Switch 多网关模型中心、客户端完整闭环、核保后台无代码编辑器与 17+4 标准 PDF 报告导出）；下一步可进入 UI/UX 专项重构与 Milestone 4 真 Key 联调打包
 
 ---
 

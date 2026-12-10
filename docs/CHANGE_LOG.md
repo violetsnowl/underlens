@@ -132,3 +132,44 @@
   - 乙肝小三阳+肝功能正常买健康险：精准命中 `UW-CC-011 加费承保(+15%)`；
   - 预激综合征买寿险：精准命中预激综合征规则；
   - `data/rules_cleaned.xlsx` 与 `data/rules_cleaned.json` 行数及 10 列模板契约 100% 一致。
+
+---
+
+## [2026-12-10] Milestone 1 · 技术栈拍板、Tauri 2 + SQLite 底座与确定性核保引擎
+
+- **架构拍板**：确定采用 **Tauri 2 (2.12.1) + React 19 + TypeScript + Tailwind CSS v4 + Rust (`rusqlite` bundled SQLite + `reqwest` rustls)**；详细分阶段蓝图落盘至 [PLAN.md](./PLAN.md)。
+- **Rust 本地底座**：
+  - [src-tauri/src/db.rs](../src-tauri/src/db.rs)：建立 6 张核心业务表（`products`、`rules`、`disease_trees`、`sessions`、`messages`、`underwriting_cases`）与 `ai_providers`/`app_settings` 配置表，首次启动幂等灌入 677 条清洗规则、13 种疾病决策树、5 款原型产品与 4 组 OpenAI 兼容网关预设。
+  - [src-tauri/src/ai_proxy.rs](../src-tauri/src/ai_proxy.rs)：实现桌面端零 CORS OpenAI-Compatible 请求代理与一键测速 Ping 命令。
+- **纯确定性领域层（`src/core/`）**：
+  - 完成 `types.ts`、`seedData.ts`、`dsl.ts`（支持 Slide 33 的 AND + OR 双组复合求值）、`normalizer.ts`、`engine.ts`（13 病决策树优先 + 677 规则兜底 + 未收录异常转人工建议）、`stateMachine.ts`（5–10 轮混合收敛）、`excelCodec.ts`（10 列模板无损编解码）、`reportContract.ts`（17+4 契约与手机号脱敏）。
+- **验证证据**：`cargo check` 0 error / 0 warning；`tsc --noEmit` 0 error；`vitest run` 10/10 全通过（含 4 条黄金验收剧本与脏数据回归保护）；Git 提交 `045baf7`。
+
+---
+
+## [2026-12-10] Milestone 2 · 类 CC-Switch 多模型配置中心与客户端完整闭环
+
+- **类 CC-Switch 多网关管理**（[src/components/ProviderSwitchDrawer.tsx](../src/components/ProviderSwitchDrawer.tsx)、[src/services/aiClient.ts](../src/services/aiClient.ts)）：支持自由新增/编辑/删除任意第三方 OpenAI 兼容端点（自定义 Base URL / API Key / 对话模型 / 视觉多模态模型 / 温度 / 超时 / 自定义请求头），对话与视觉按角色独立激活，支持一键 Ping 测速与离线演示兜底开关（密钥仅存本机 SQLite）。
+- **客户端全链路闭环**：
+  - [src/services/pdfExamParser.ts](../src/services/pdfExamParser.ts)：基于 `pdfjs-dist` 实现体检 PDF 全页文本层抽取 + 前 4 页高清图像渲染，兼顾纯文本 LLM 与多模态 VLM。
+  - [src/components/ClientWorkspace.tsx](../src/components/ClientWorkspace.tsx)、[FactsConfirmationCard.tsx](../src/components/FactsConfirmationCard.tsx)、[DecisionResultPanel.tsx](../src/components/DecisionResultPanel.tsx)、[ConsultationExportModal.tsx](../src/components/ConsultationExportModal.tsx)：跑通险种选品 → 混合对话（官方开场白 + `AI 生成·仅供参考` 微标 + 追问树选项胶囊 + 体检单上传）→ 必经确认卡片（BMI/高血压分级自动联动）→ 预核保结论溯源 + 权威出处医学科普 + 资料清单与缺失影响 + 可选附加销售电子名片的咨询单导出。
+- **桌面联调问题修复**：修复 Windows 下 Vite 监听 `src-tauri/target/debug/deps/underlens_lib.dll` 触发 `EBUSY` 文件锁崩溃问题，在 [vite.config.ts](../vite.config.ts) 补齐 `server.watch.ignored: ['**/src-tauri/**']`；Git 提交 `6d1bfa9`、`f75750b`。
+
+---
+
+## [2026-12-10] Milestone 3 · 核保后台完整工作台与 1:1 标准 17+4 PDF 报告导出
+
+- **UI 解耦纯逻辑层**：
+  - [src/core/jsonRuleCodec.ts](../src/core/jsonRuleCodec.ts)：实现结构化 JSON 规则包导出与导入校验（支持增量合并与整库覆盖热替换，拦截非法 DSL 并精准报错）。
+  - [src/core/adminHelpers.ts](../src/core/adminHelpers.ts)：抽离后台统计聚合、多维规则/案件筛选与递增规则编号生成器（`UW-CC-xxx`），为后续独立 UI 视觉重构保持视图与业务彻底解耦。
+- **核保后台 4 栏工作台（`src/components/admin/`）**：
+  - [AdminOverview.tsx](../src/components/admin/AdminOverview.tsx)：实时规则/产品/台账指标、产品与结论分布及待复核案件队列。
+  - [RuleLibraryView.tsx](../src/components/admin/RuleLibraryView.tsx) + [RuleEditorModal.tsx](../src/components/admin/RuleEditorModal.tsx)：多维筛选、启停分页、Excel 10 列模板 & JSON 一键导入导出热替换、重置 677 条清洗基线；复刻 Slide 33 左右双栏无代码编辑器（AND 条件组 + OR 条件组 + 20 字段下拉 + 实时自然语言预览与**交互式条件自测沙箱**）。
+  - [ProductManagerView.tsx](../src/components/admin/ProductManagerView.tsx)：产品目录增删改与上下架管理（支持拓展防癌险映射）。
+  - [CaseReviewView.tsx](../src/components/admin/CaseReviewView.tsx)：全量留痕台账检索、关联会话多轮对话审计回放、核保员人工确认/改判/登记工单号与批注（落实金融 AI 必须保留人工审核环节的合规要求）。
+  - [UnderwritingReportModal.tsx](../src/components/admin/UnderwritingReportModal.tsx) + [src/index.css](../src/index.css) 打印隔离样式：1:1 复刻 `核保结论报告模版.pdf` 全部 17 主表字段（空值 `-` 占位、手机号脱敏、固定免责声明）与 4 列规则详情子表，支持 A4 矢量打印另存 PDF 及独立 HTML 归档。
+- **验证证据**：
+  - `npm run typecheck`（`tsc --noEmit`）：0 error；
+  - `npm test`（`core.test.ts` 10 项 + `admin.test.ts` 4 项）：**14 / 14 全通过**；
+  - `npm run build`（Vite 生产构建）与 `cargo check`（Rust 后端）：全部 0 error 通过。
+
