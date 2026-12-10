@@ -100,10 +100,7 @@ export function CaseReviewView({
 
   useEffect(() => {
     if (!selectedCase) return;
-    const adjusted =
-      selectedCase.finalConclusion !== selectedCase.autoConclusion ||
-      formatTermsLine(selectedCase) !== formatTermsLine(getAutoTerms(selectedCase));
-    if (adjusted) setRevStatus('人工调整');
+    if (selectedCase.finalConclusion !== selectedCase.autoConclusion) setRevStatus('人工调整');
     else setRevStatus(selectedCase.reviewStatus === '待复核' ? '已确认' : selectedCase.reviewStatus);
     setRevConclusion(selectedCase.finalConclusion);
     setRevTerms(toReviewTermsInput(selectedCase));

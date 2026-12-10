@@ -28,7 +28,8 @@ function formatDeferMonths(months: number): string {
 }
 
 /**
- * 按命中规则汇总加费、除外与延期条款（规则引擎出具自动结论，以及复核时还原系统原判共用）
+ * 按命中规则汇总加费、除外与延期条款（规则引擎出具自动结论，以及复核时还原系统原判共用）。
+ * 拒保不附带任何条款，延期承保只附带延期月数；未计入的规则仍保留在命中明细中。
  */
 export function summarizeMatchedTerms(
   matchedRules: MatchedRuleDetail[],
@@ -37,8 +38,13 @@ export function summarizeMatchedTerms(
   let extraRateTotal: number | null = null;
   let deferMonthsMax: number | null = null;
   const exclusions = new Set<string>();
+  const applicable = matchedRules.filter((hit) => {
+    if (conclusion === '拒保') return false;
+    if (conclusion === '延期承保') return hit.conclusion === '延期承保';
+    return true;
+  });
 
-  for (const hit of matchedRules) {
+  for (const hit of applicable) {
     if (hit.conclusion === '加费承保' && hit.extraRate !== null && hit.extraRate > 0) {
       extraRateTotal = (extraRateTotal ?? 0) + hit.extraRate;
     }
@@ -54,7 +60,7 @@ export function summarizeMatchedTerms(
   let extraRateInfo = '-';
   if (extraRateTotal !== null) {
     extraRateInfo = formatExtraRate(extraRateTotal);
-  } else if (matchedRules.some((r) => r.conclusion === '加费承保')) {
+  } else if (applicable.some((r) => r.conclusion === '加费承保')) {
     extraRateInfo = '加费承保（具体比例以人工复核为准）';
   }
   let deferMonthsInfo = '-';

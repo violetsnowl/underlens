@@ -5,6 +5,7 @@ import {
   buildReviewedTerms,
   describeAutoOutcome,
   getAutoTerms,
+  summarizeMatchedTerms,
   toReviewTermsInput,
 } from '../policyTerms';
 import { buildUnderwritingCaseRecord } from '../reportContract';
@@ -66,6 +67,36 @@ describe('人工改判：加费、除外与延期条款', () => {
       const { extraRateInfo, exclusionParts, deferMonthsInfo } = record;
       expect(getAutoTerms(record)).toEqual({ extraRateInfo, exclusionParts, deferMonthsInfo });
     }
+  });
+
+  it('系统自动判拒保时不带出加费与除外，但命中规则仍完整留痕', () => {
+    const record = buildCase({ bmi: 29, diseases: ['甲状腺结节'], tiRadsGrade: 4 });
+    expect(record.autoConclusion).toBe('拒保');
+    expect(record.matchedRules.map((r) => r.ruleCode)).toEqual(
+      expect.arrayContaining(['UW-CC-004', 'UW-CC-007'])
+    );
+    expect(record.extraRateInfo).toBe('-');
+    expect(record.exclusionParts).toBe('-');
+    expect(record.deferMonthsInfo).toBe('-');
+  });
+
+  it('按自动结论筛选适用条款', () => {
+    const base = buildCase({ bmi: 29 }).matchedRules[0];
+    const hits = [
+      { ...base, conclusion: '加费承保' as const, extraRate: 15 },
+      { ...base, conclusion: '除外责任' as const, extraRate: null, exclusionParts: '左肾' },
+      { ...base, conclusion: '延期承保' as const, extraRate: null, deferMonths: 6 },
+    ];
+    const textOf = (conclusion: string) => {
+      const { extraRateInfo, exclusionParts, deferMonthsInfo } = summarizeMatchedTerms(hits, conclusion);
+      return [extraRateInfo, exclusionParts, deferMonthsInfo];
+    };
+    expect(textOf('拒保')).toEqual(['-', '-', '-']);
+    expect(textOf('延期承保')).toEqual(['-', '-', '6个月']);
+    expect(summarizeMatchedTerms(hits, '拒保').extraRateTotal).toBeNull();
+    // 除外责任可同时加费；转人工尚未定论，保留全部条款供核保员参考
+    expect(summarizeMatchedTerms(hits.slice(0, 2), '除外责任').extraRateInfo).toBe('加费比例: 15%');
+    expect(textOf('转人工')).toEqual(['加费比例: 15%', '左肾', '6个月']);
   });
 
   it('只保留适用于改判结论的条款，其余清空', () => {
