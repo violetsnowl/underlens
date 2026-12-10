@@ -1,0 +1,750 @@
+{
+  "generated_at": "2026-12-10T08:00:47-05:00",
+  "source_files": [
+    "rule_export_规则清单.xlsx",
+    "作业材料.xlsx"
+  ],
+  "summary_by_category": {
+    "name_contradiction": 3,
+    "desc_typo": 1,
+    "english_slug": 18,
+    "logic_reversal": 1,
+    "semantic_fix": 34,
+    "exact_duplicate_removed": 15,
+    "disease_prefix": 10,
+    "disease_gap_supplement": 1,
+    "disease_tree_typo": 1,
+    "disease_tree_ux_fix": 4
+  },
+  "total_audit_events": 88,
+  "stats": {
+    "raw_rule_count": 683,
+    "exact_duplicates_removed": 15,
+    "base_rules_retained": 668,
+    "supplement_rules_added": 9,
+    "total_rules": 677,
+    "by_product_type": {
+      "健康险": 272,
+      "重疾险": 206,
+      "意外险": 9,
+      "寿险": 190
+    },
+    "by_rule_type": {
+      "核保规则": 669,
+      "投保规则": 8
+    },
+    "by_conclusion": {
+      "除外责任": 78,
+      "加费承保": 27,
+      "拒保": 415,
+      "延期承保": 151,
+      "标准体承保": 6
+    }
+  },
+  "events": [
+    {
+      "category": "name_contradiction",
+      "excel_row": 4,
+      "field": "规则名称*",
+      "before": "高血压2级及以上拒保规则",
+      "after": "高血压2级及以上加费承保规则",
+      "reason": "原名称含'拒保'，但核保结论为'加费承保'(20%)且核保描述明确为'高血压2级加费承保，加费比例20%。'"
+    },
+    {
+      "category": "desc_typo",
+      "excel_row": 9,
+      "field": "核保描述",
+      "before": "BMI在27到32中之间，加费承保，加费比例15%。",
+      "after": "BMI在27到32之间，加费承保，加费比例15%。",
+      "reason": "修正错别字'中之间'->'之间'"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 13,
+      "field": "命中条件*",
+      "before": "疾病患有乙肝 且 乙肝状态等于small_three_positive 且 肝功能正常等于是",
+      "after": "疾病患有乙肝 且 乙肝状态等于小三阳 且 肝功能正常等于是",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (small_three_positive->小三阳)"
+    },
+    {
+      "category": "name_contradiction",
+      "excel_row": 16,
+      "field": "规则名称*",
+      "before": "重疾险高血压2级及以上拒保规则",
+      "after": "重疾险高血压2级及以上加费承保规则",
+      "reason": "原名称含'拒保'，但核保结论为'加费承保'(20%)且核保描述明确为'重疾险高血压2级及以上加费承保，加费比例20%。'"
+    },
+    {
+      "category": "name_contradiction",
+      "excel_row": 20,
+      "field": "规则名称*",
+      "before": "重疾险高危职业加费规则",
+      "after": "重疾险高危职业拒保规则",
+      "reason": "原名称含'加费'，但核保结论为'拒保'且核保描述明确为'重疾险高危职业拒保'"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 21,
+      "field": "命中条件*",
+      "before": "疾病患有乙肝 且 乙肝状态等于big_three_positive",
+      "after": "疾病患有乙肝 且 乙肝状态等于大三阳",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (big_three_positive->大三阳)"
+    },
+    {
+      "category": "logic_reversal",
+      "excel_row": 25,
+      "field": "命中条件*",
+      "before": "年龄大于等于0 且 年龄小于等于65",
+      "after": "年龄大于等于66",
+      "reason": "原条件'年龄大于等于0 且 年龄小于等于65 -> 拒保'与描述'投保年龄大于65周岁，不符合投保要求'完全相反；对齐第680/681行修正为'年龄大于等于66'"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 28,
+      "field": "命中条件*",
+      "before": "爱好等于extreme_sport",
+      "after": "爱好等于极限运动",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (extreme_sport->极限运动)"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 30,
+      "field": "命中条件*",
+      "before": "疾病患有mental_illness",
+      "after": "疾病患有精神疾病",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (mental_illness->精神疾病)"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 50,
+      "field": "命中条件*",
+      "before": "疾病患有结节",
+      "after": "疾病患有肺结节",
+      "reason": "规则名称为'肺结节'，原条件被截断为'结节'，易误伤甲状腺/乳腺结节"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 51,
+      "field": "命中条件*",
+      "before": "疾病患有结节",
+      "after": "疾病患有肺结节",
+      "reason": "规则名称为'肺结节'，原条件被截断为'结节'，易误伤甲状腺/乳腺结节"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 52,
+      "field": "命中条件*",
+      "before": "疾病患有结节",
+      "after": "疾病患有肺结节",
+      "reason": "规则名称为'肺结节'，原条件被截断为'结节'，易误伤甲状腺/乳腺结节"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 67,
+      "field": "命中条件*",
+      "before": "疾病患有支气管炎",
+      "after": "疾病患有慢性支气管炎",
+      "reason": "规则名称为'慢性支气管炎'，原条件被截断为'支气管炎'，与第47行普通支气管炎冲突"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 68,
+      "field": "命中条件*",
+      "before": "疾病患有支气管炎",
+      "after": "疾病患有慢性支气管炎",
+      "reason": "规则名称为'慢性支气管炎'，原条件被截断为'支气管炎'，与第48行普通支气管炎冲突"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 69,
+      "field": "命中条件*",
+      "before": "疾病患有支气管炎",
+      "after": "疾病患有慢性支气管炎",
+      "reason": "规则名称为'慢性支气管炎'，原条件被截断为'支气管炎'，与第49行普通支气管炎冲突"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 73,
+      "field": "命中条件*",
+      "before": "疾病患有闭锁",
+      "after": "疾病患有食道闭锁",
+      "reason": "规则名称为'食道闭锁'，原条件被截断为'闭锁'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 74,
+      "field": "命中条件*",
+      "before": "疾病患有闭锁",
+      "after": "疾病患有食道闭锁",
+      "reason": "规则名称为'食道闭锁'，原条件被截断为'闭锁'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 75,
+      "field": "命中条件*",
+      "before": "疾病患有闭锁",
+      "after": "疾病患有食道闭锁",
+      "reason": "规则名称为'食道闭锁'，原条件被截断为'闭锁'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 79,
+      "field": "命中条件*",
+      "before": "疾病患有静脉曲张",
+      "after": "疾病患有食道静脉曲张",
+      "reason": "规则名称为'食道静脉曲张'，原条件泛化为'静脉曲张'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 80,
+      "field": "命中条件*",
+      "before": "疾病患有静脉曲张",
+      "after": "疾病患有食道静脉曲张",
+      "reason": "规则名称为'食道静脉曲张'，原条件泛化为'静脉曲张'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 81,
+      "field": "命中条件*",
+      "before": "疾病患有静脉曲张",
+      "after": "疾病患有食道静脉曲张",
+      "reason": "规则名称为'食道静脉曲张'，原条件泛化为'静脉曲张'，会导致下肢静脉曲张被P5规则误拒"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 107,
+      "field": "整行",
+      "before": "[健康险] 脂肪肝-Nonalcoholic Steatohepatit-医疗 | 疾病患有非酒精性脂肪性肝炎 -> 拒保",
+      "after": "合并至第 106 行，并将别名 '非酒精性脂肪肝(NASH)' -> '非酒精性脂肪性肝炎' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 108,
+      "field": "整行",
+      "before": "[寿险] 酒精肝-alcoholic fatty liver-寿险 | 疾病患有酒精性脂肪肝 -> 延期承保",
+      "after": "合并至第 111 行，并将别名 '酒精肝' -> '酒精性脂肪肝' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 109,
+      "field": "整行",
+      "before": "[重疾险] 酒精肝-alcoholic fatty liver-重疾 | 疾病患有酒精性脂肪肝 -> 拒保",
+      "after": "合并至第 112 行，并将别名 '酒精肝' -> '酒精性脂肪肝' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 110,
+      "field": "整行",
+      "before": "[健康险] 酒精肝-alcoholic fatty liver-医疗 | 疾病患有酒精性脂肪肝 -> 拒保",
+      "after": "合并至第 113 行，并将别名 '酒精肝' -> '酒精性脂肪肝' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 118,
+      "field": "命中条件*",
+      "before": "疾病患有肝纤维化或疾病患有hepatic_fibrosis",
+      "after": "疾病患有肝纤维化",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (hepatic_fibrosis->肝纤维化)"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 119,
+      "field": "命中条件*",
+      "before": "疾病患有肝纤维化或疾病患有hepatic_fibrosis",
+      "after": "疾病患有肝纤维化",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (hepatic_fibrosis->肝纤维化)"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 137,
+      "field": "整行",
+      "before": "[寿险] 胆道发育不全-Biliary atresia-寿险 | 疾病患有胆道闭锁 -> 拒保",
+      "after": "合并至第 134 行，并将别名 '胆道发育不全' -> '胆道闭锁' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 138,
+      "field": "整行",
+      "before": "[重疾险] 胆道发育不全-Biliary atresia-重疾 | 疾病患有胆道闭锁 -> 拒保",
+      "after": "合并至第 135 行，并将别名 '胆道发育不全' -> '胆道闭锁' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 139,
+      "field": "整行",
+      "before": "[健康险] 胆道发育不全-Biliary atresia-医疗 | 疾病患有胆道闭锁 -> 拒保",
+      "after": "合并至第 136 行，并将别名 '胆道发育不全' -> '胆道闭锁' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 194,
+      "field": "命中条件*",
+      "before": "疾病患有早产",
+      "after": "疾病患有预激综合征",
+      "reason": "上游机翻错误：'预激综合征(pre-excitation syndrome)'被错映射为'早产'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 195,
+      "field": "命中条件*",
+      "before": "疾病患有早产",
+      "after": "疾病患有预激综合征",
+      "reason": "上游机翻错误：'预激综合征(pre-excitation syndrome)'被错映射为'早产'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 196,
+      "field": "命中条件*",
+      "before": "疾病患有早产",
+      "after": "疾病患有预激综合征",
+      "reason": "上游机翻错误：'预激综合征(pre-excitation syndrome)'被错映射为'早产'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 256,
+      "field": "命中条件*",
+      "before": "疾病患有静脉曲张",
+      "after": "疾病患有下肢静脉曲张",
+      "reason": "规则名称为'腿部曲张静脉'，原条件泛化为'静脉曲张'，与食道静脉曲张(P5拒保)冲突"
+    },
+    {
+      "category": "disease_prefix",
+      "excel_row": 306,
+      "field": "命中条件*",
+      "before": "疾病患有disease_高尿酸血症",
+      "after": "疾病患有高尿酸血症",
+      "reason": "剥离非标准 'disease_' 编程前缀"
+    },
+    {
+      "category": "disease_prefix",
+      "excel_row": 328,
+      "field": "命中条件*",
+      "before": "疾病患有disease_局灶性结节性增生",
+      "after": "疾病患有局灶性结节性增生",
+      "reason": "剥离非标准 'disease_' 编程前缀"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 360,
+      "field": "命中条件*",
+      "before": "疾病患有focal_proliferative_glomerulonephritis",
+      "after": "疾病患有局灶增生性肾小球肾炎",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (focal_proliferative_glomerulonephritis->局灶增生性肾小球肾炎)"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 361,
+      "field": "命中条件*",
+      "before": "疾病患有focal_proliferative_glomerulonephritis",
+      "after": "疾病患有局灶增生性肾小球肾炎",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (focal_proliferative_glomerulonephritis->局灶增生性肾小球肾炎)"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 362,
+      "field": "命中条件*",
+      "before": "疾病患有focal_proliferative_glomerulonephritis",
+      "after": "疾病患有局灶增生性肾小球肾炎",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (focal_proliferative_glomerulonephritis->局灶增生性肾小球肾炎)"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 366,
+      "field": "命中条件*",
+      "before": "疾病患有mesenchymal_proliferative_glomerulonephritis",
+      "after": "疾病患有系膜增生性肾小球肾炎",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (mesenchymal_proliferative_glomerulonephritis->系膜增生性肾小球肾炎)"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 367,
+      "field": "命中条件*",
+      "before": "疾病患有mesenchymal_proliferative_glomerulonephritis",
+      "after": "疾病患有系膜增生性肾小球肾炎",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (mesenchymal_proliferative_glomerulonephritis->系膜增生性肾小球肾炎)"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 368,
+      "field": "命中条件*",
+      "before": "疾病患有mesenchymal_proliferative_glomerulonephritis",
+      "after": "疾病患有系膜增生性肾小球肾炎",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (mesenchymal_proliferative_glomerulonephritis->系膜增生性肾小球肾炎)"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 369,
+      "field": "命中条件*",
+      "before": "疾病患有crescentic_glomerulonephritis",
+      "after": "疾病患有新月体性肾小球肾炎",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (crescentic_glomerulonephritis->新月体性肾小球肾炎)"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 370,
+      "field": "命中条件*",
+      "before": "疾病患有crescentic_glomerulonephritis",
+      "after": "疾病患有新月体性肾小球肾炎",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (crescentic_glomerulonephritis->新月体性肾小球肾炎)"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 371,
+      "field": "命中条件*",
+      "before": "疾病患有crescentic_glomerulonephritis",
+      "after": "疾病患有新月体性肾小球肾炎",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (crescentic_glomerulonephritis->新月体性肾小球肾炎)"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 372,
+      "field": "命中条件*",
+      "before": "疾病患有focal_segmental_glomerulonephritis",
+      "after": "疾病患有局灶节段性肾小球肾炎",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (focal_segmental_glomerulonephritis->局灶节段性肾小球肾炎)"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 373,
+      "field": "命中条件*",
+      "before": "疾病患有focal_segmental_glomerulonephritis",
+      "after": "疾病患有局灶节段性肾小球肾炎",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (focal_segmental_glomerulonephritis->局灶节段性肾小球肾炎)"
+    },
+    {
+      "category": "english_slug",
+      "excel_row": 374,
+      "field": "命中条件*",
+      "before": "疾病患有focal_segmental_glomerulonephritis",
+      "after": "疾病患有局灶节段性肾小球肾炎",
+      "reason": "英文枚举/slug 规范化为标准中文实体 (focal_segmental_glomerulonephritis->局灶节段性肾小球肾炎)"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 391,
+      "field": "命中条件*",
+      "before": "疾病患有结石",
+      "after": "疾病患有膀胱结石",
+      "reason": "规则名称为'膀胱结石'，原条件过于宽泛为'结石'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 392,
+      "field": "命中条件*",
+      "before": "疾病患有结石",
+      "after": "疾病患有膀胱结石",
+      "reason": "规则名称为'膀胱结石'，原条件过于宽泛为'结石'"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 444,
+      "field": "整行",
+      "before": "[寿险] 阿尔茨海默病-Senile dementia-寿险 | 疾病患有老年性痴呆 -> 拒保",
+      "after": "合并至第 441 行，并将别名 '阿尔茨海默病' -> '老年性痴呆' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 445,
+      "field": "整行",
+      "before": "[重疾险] 阿尔茨海默病-Senile dementia-重疾 | 疾病患有老年性痴呆 -> 拒保",
+      "after": "合并至第 442 行，并将别名 '阿尔茨海默病' -> '老年性痴呆' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 446,
+      "field": "整行",
+      "before": "[健康险] 阿尔茨海默病-Senile dementia-医疗 | 疾病患有老年性痴呆 -> 拒保",
+      "after": "合并至第 443 行，并将别名 '阿尔茨海默病' -> '老年性痴呆' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "disease_prefix",
+      "excel_row": 450,
+      "field": "命中条件*",
+      "before": "疾病患有disease_抑郁症",
+      "after": "疾病患有抑郁症",
+      "reason": "剥离非标准 'disease_' 编程前缀"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 540,
+      "field": "命中条件*",
+      "before": "疾病患有颈椎滑囊炎",
+      "after": "疾病患有宫颈囊肿",
+      "reason": "上游机翻错误：'宫颈囊肿(Cervical bursa)'被错映射为'颈椎滑囊炎'"
+    },
+    {
+      "category": "disease_prefix",
+      "excel_row": 560,
+      "field": "命中条件*",
+      "before": "疾病患有disease_臀纹不对称",
+      "after": "疾病患有臀纹不对称",
+      "reason": "剥离非标准 'disease_' 编程前缀"
+    },
+    {
+      "category": "disease_prefix",
+      "excel_row": 561,
+      "field": "命中条件*",
+      "before": "疾病患有disease_臀纹不对称",
+      "after": "疾病患有臀纹不对称",
+      "reason": "剥离非标准 'disease_' 编程前缀"
+    },
+    {
+      "category": "disease_prefix",
+      "excel_row": 562,
+      "field": "命中条件*",
+      "before": "疾病患有disease_臀纹不对称",
+      "after": "疾病患有臀纹不对称",
+      "reason": "剥离非标准 'disease_' 编程前缀"
+    },
+    {
+      "category": "disease_prefix",
+      "excel_row": 566,
+      "field": "命中条件*",
+      "before": "疾病患有disease_腹股沟疝",
+      "after": "疾病患有腹股沟疝",
+      "reason": "剥离非标准 'disease_' 编程前缀"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 570,
+      "field": "命中条件*",
+      "before": "疾病患有手部疾病",
+      "after": "疾病患有手足口病",
+      "reason": "上游映射错误：'手足口病'被错映射为'手部疾病'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 571,
+      "field": "命中条件*",
+      "before": "疾病患有手部疾病",
+      "after": "疾病患有手足口病",
+      "reason": "上游映射错误：'手足口病'被错映射为'手部疾病'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 572,
+      "field": "命中条件*",
+      "before": "疾病患有手部疾病",
+      "after": "疾病患有手足口病",
+      "reason": "上游映射错误：'手足口病'被错映射为'手部疾病'"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 579,
+      "field": "整行",
+      "before": "[寿险] 低出生体重儿-prematureinfant-寿险 | 疾病患有早产儿 -> 延期承保",
+      "after": "合并至第 576 行，并将别名 '低出生体重儿' -> '早产儿' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 580,
+      "field": "整行",
+      "before": "[重疾险] 低出生体重儿-prematureinfant-重疾 | 疾病患有早产儿 -> 延期承保",
+      "after": "合并至第 577 行，并将别名 '低出生体重儿' -> '早产儿' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 581,
+      "field": "整行",
+      "before": "[健康险] 低出生体重儿-prematureinfant-医疗 | 疾病患有早产儿 -> 延期承保",
+      "after": "合并至第 578 行，并将别名 '低出生体重儿' -> '早产儿' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 602,
+      "field": "整行",
+      "before": "[重疾险] 外伤性硬膜外血肿-Traumatic Brain Injur-重疾 | 疾病患有颅脑外伤 -> 延期承保",
+      "after": "合并至第 599 行，并将别名 '外伤性硬膜外血肿' -> '颅脑外伤' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "exact_duplicate_removed",
+      "excel_row": 603,
+      "field": "整行",
+      "before": "[健康险] 外伤性硬膜外血肿-Traumatic Brain Injur-医疗 | 疾病患有颅脑外伤 -> 延期承保",
+      "after": "合并至第 600 行，并将别名 '外伤性硬膜外血肿' -> '颅脑外伤' 写入同义词库",
+      "reason": "与同险种已有规则的命中条件、优先级、核保结论完全一致，去重以防重复命中"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 612,
+      "field": "命中条件*",
+      "before": "疾病患有韧带损伤",
+      "after": "疾病患有肌腱损伤",
+      "reason": "规则名称为'肌腱损伤'(延期承保P8)，原条件误写为'韧带损伤'，与第615行韧带损伤(拒保P25)冲突"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 613,
+      "field": "命中条件*",
+      "before": "疾病患有韧带损伤",
+      "after": "疾病患有肌腱损伤",
+      "reason": "规则名称为'肌腱损伤'(延期承保P8)，原条件误写为'韧带损伤'，与第616行韧带损伤(拒保P25)冲突"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 614,
+      "field": "命中条件*",
+      "before": "疾病患有韧带损伤",
+      "after": "疾病患有肌腱损伤",
+      "reason": "规则名称为'肌腱损伤'(延期承保P8)，原条件误写为'韧带损伤'，与第617行韧带损伤(延期承保P8)重复"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 631,
+      "field": "命中条件*",
+      "before": "疾病患有肉瘤",
+      "after": "疾病患有脑脊骨肉瘤",
+      "reason": "规则名称为'脑-脊骨肉瘤'，原条件被截断为'肉瘤'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 632,
+      "field": "命中条件*",
+      "before": "疾病患有肉瘤",
+      "after": "疾病患有脑脊骨肉瘤",
+      "reason": "规则名称为'脑-脊骨肉瘤'，原条件被截断为'肉瘤'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 633,
+      "field": "命中条件*",
+      "before": "疾病患有肉瘤",
+      "after": "疾病患有脑脊骨肉瘤",
+      "reason": "规则名称为'脑-脊骨肉瘤'，原条件被截断为'肉瘤'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 652,
+      "field": "命中条件*",
+      "before": "疾病患有癌",
+      "after": "疾病患有乳腺癌",
+      "reason": "规则名称为'乳腺癌'，原条件被截断为'癌'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 653,
+      "field": "命中条件*",
+      "before": "疾病患有癌",
+      "after": "疾病患有乳腺癌",
+      "reason": "规则名称为'乳腺癌'，原条件被截断为'癌'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 654,
+      "field": "命中条件*",
+      "before": "疾病患有癌",
+      "after": "疾病患有乳腺癌",
+      "reason": "规则名称为'乳腺癌'，原条件被截断为'癌'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 669,
+      "field": "命中条件*",
+      "before": "疾病患有痣",
+      "after": "疾病患有皮肤痣",
+      "reason": "规则名称为'皮肤痣'，原条件被截断为'痣'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 670,
+      "field": "命中条件*",
+      "before": "疾病患有痣",
+      "after": "疾病患有皮肤痣",
+      "reason": "规则名称为'皮肤痣'，原条件被截断为'痣'"
+    },
+    {
+      "category": "semantic_fix",
+      "excel_row": 671,
+      "field": "命中条件*",
+      "before": "疾病患有痣",
+      "after": "疾病患有皮肤痣",
+      "reason": "规则名称为'皮肤痣'，原条件被截断为'痣'"
+    },
+    {
+      "category": "disease_prefix",
+      "excel_row": 673,
+      "field": "命中条件*",
+      "before": "疾病患有disease_除甲癌外的恶性肿瘤",
+      "after": "疾病患有除甲癌外的恶性肿瘤",
+      "reason": "剥离非标准 'disease_' 编程前缀"
+    },
+    {
+      "category": "disease_prefix",
+      "excel_row": 674,
+      "field": "命中条件*",
+      "before": "疾病患有disease_除甲癌外的恶性肿瘤",
+      "after": "疾病患有除甲癌外的恶性肿瘤",
+      "reason": "剥离非标准 'disease_' 编程前缀"
+    },
+    {
+      "category": "disease_prefix",
+      "excel_row": 675,
+      "field": "命中条件*",
+      "before": "疾病患有disease_除甲癌外的恶性肿瘤",
+      "after": "疾病患有除甲癌外的恶性肿瘤",
+      "reason": "剥离非标准 'disease_' 编程前缀"
+    },
+    {
+      "category": "disease_gap_supplement",
+      "excel_row": null,
+      "field": "新增补齐规则",
+      "before": "683条清单中缺失：肠息肉、肝内钙化斑、不完全左束支传导阻滞",
+      "after": "补齐 9 条规则（UW-DT-001 ~ UW-DT-009），覆盖寿险/重疾险/健康险",
+      "reason": "对齐《作业材料.xlsx》13 种疾病全覆盖要求"
+    },
+    {
+      "category": "disease_tree_typo",
+      "excel_row": 31,
+      "field": "释义(作业材料.xlsx)",
+      "before": "，有时发生于性病。。",
+      "after": "染，有时发生于性病。",
+      "reason": "去除末尾多余重复句号"
+    },
+    {
+      "category": "disease_tree_ux_fix",
+      "excel_row": 26,
+      "field": "问题三(作业材料.xlsx)",
+      "before": "无 并发症（腰痛、血尿、蛋白尿和泌尿系统感染等）",
+      "after": "是否有并发症（腰痛、血尿、蛋白尿和泌尿系统感染等）",
+      "reason": "消除双重否定歧义（原问题'无 并发症'配选项'无/有'易误导，结合结论确认'无'=无并发症、'有'=有并发症）"
+    },
+    {
+      "category": "disease_tree_ux_fix",
+      "excel_row": 27,
+      "field": "问题三(作业材料.xlsx)",
+      "before": "无 并发症（腰痛、血尿、蛋白尿和泌尿系统感染等）",
+      "after": "是否有并发症（腰痛、血尿、蛋白尿和泌尿系统感染等）",
+      "reason": "消除双重否定歧义（原问题'无 并发症'配选项'无/有'易误导，结合结论确认'无'=无并发症、'有'=有并发症）"
+    },
+    {
+      "category": "disease_tree_ux_fix",
+      "excel_row": 28,
+      "field": "问题三(作业材料.xlsx)",
+      "before": "无 并发症（腰痛、血尿、蛋白尿和泌尿系统感染等）",
+      "after": "是否有并发症（腰痛、血尿、蛋白尿和泌尿系统感染等）",
+      "reason": "消除双重否定歧义（原问题'无 并发症'配选项'无/有'易误导，结合结论确认'无'=无并发症、'有'=有并发症）"
+    },
+    {
+      "category": "disease_tree_ux_fix",
+      "excel_row": 29,
+      "field": "问题三(作业材料.xlsx)",
+      "before": "无 并发症（腰痛、血尿、蛋白尿和泌尿系统感染等）",
+      "after": "是否有并发症（腰痛、血尿、蛋白尿和泌尿系统感染等）",
+      "reason": "消除双重否定歧义（原问题'无 并发症'配选项'无/有'易误导，结合结论确认'无'=无并发症、'有'=有并发症）"
+    }
+  ]
+}
