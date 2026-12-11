@@ -1,251 +1,278 @@
-import {
-  AlertTriangle,
-  BookOpen,
-  ClipboardList,
-  ExternalLink,
-  FileDown,
-  RotateCcw,
-  ShieldCheck,
-  UserCheck,
-} from 'lucide-react';
+import { useRef, useState, type UIEvent } from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import type { UnderwritingCaseRecord, UnderwritingDecision } from '@/core/types';
 import { ConclusionBadge } from './ConclusionBadge';
 
 interface DecisionResultPanelProps {
+  productName: string;
   decision: UnderwritingDecision;
   savedCase: UnderwritingCaseRecord | null;
   onOpenExport: () => void;
   onBackToEdit: () => void;
+  onRestart: () => void;
   onJumpToAdminCases?: () => void;
 }
 
+/** 大字标题两字或三字一行，读起来像盖章 */
+function splitTitle(conclusion: string): string[] {
+  if (conclusion.length <= 3) return [conclusion];
+  const at = Math.ceil(conclusion.length / 2);
+  return [conclusion.slice(0, at), conclusion.slice(at)];
+}
+
 export function DecisionResultPanel({
+  productName,
   decision,
   savedCase,
   onOpenExport,
   onBackToEdit,
+  onRestart,
   onJumpToAdminCases,
 }: DecisionResultPanelProps) {
+  const detailRef = useRef<HTMLDivElement | null>(null);
+  const [activeChapter, setActiveChapter] = useState<string | null>(null);
+  const title = splitTitle(decision.finalConclusion);
+  const leadRule =
+    decision.matchedRules.find((r) => r.conclusion === decision.finalConclusion) ??
+    decision.matchedRules[0];
+
+  const chapters = [
+    { id: 'basis', label: `命中 ${decision.matchedRules.length} 条规则`, shown: true },
+    { id: 'science', label: `${decision.popCards.length} 篇科普`, shown: decision.popCards.length > 0 },
+    {
+      id: 'docs',
+      label: `${decision.requiredDocsSummary.length} 份资料清单`,
+      shown: decision.requiredDocsSummary.length > 0,
+    },
+  ].filter((c) => c.shown);
+
+  const openChapter = (id: string) => {
+    detailRef.current?.querySelector(`[data-chapter="${id}"]`)?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  };
+
+  // 目录随阅读位置点亮：取顶边已越过视口上三分之一的最后一章
+  const handleScroll = (e: UIEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const passed = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-chapter]')].filter(
+      (el) => el.getBoundingClientRect().top < box.top + box.height / 3
+    );
+    setActiveChapter(passed.at(-1)?.dataset.chapter ?? null);
+  };
+
   return (
-    <div className="space-y-4">
-      {/* 1. 核心结论卡 */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-[#F8FAFC]">
-          <div>
-            <div className="text-xs text-slate-500">
-              确定性规则引擎预核保参考结论{savedCase ? ` · 编号 ${savedCase.caseNo}` : ''}
-            </div>
-            <div className="mt-1.5 flex items-center gap-2.5">
-              <ConclusionBadge conclusion={decision.finalConclusion} size="lg" />
-              {decision.transferToHuman && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-50 text-indigo-800 border border-indigo-200">
-                  <UserCheck className="w-3.5 h-3.5" />
-                  建议转人工核保
-                </span>
-              )}
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
+    <div className="verdict" onScroll={handleScroll}>
+      {/* 第一屏：只说结论 */}
+      <section className="verdict-poster">
+        <p className="rise flex flex-wrap gap-x-3">
+          <span>{productName}的参考结论</span>
+          {savedCase && (
+            <span className="whitespace-nowrap text-[var(--ink-2)]">编号 {savedCase.caseNo}</span>
+          )}
+        </p>
+        <h1
+          className={`t-display verdict-title rise ${
+            decision.finalConclusion.length <= 2 ? 'verdict-title-short' : ''
+          }`}
+        >
+          {title.map((line) => (
+            <span key={line} className="block">
+              {line}
+            </span>
+          ))}
+        </h1>
+
+        <dl className="verdict-terms rise">
+          <dt>加费</dt>
+          <dd>{decision.extraRateTotal !== null ? `${decision.extraRateTotal}%` : decision.extraRateInfo}</dd>
+          <dt>除外</dt>
+          <dd>{decision.exclusionPartsText}</dd>
+          <dt>延期</dt>
+          <dd>{decision.deferMonthsInfo}</dd>
+          <dt>依据</dt>
+          <dd>
+            {leadRule ? (
+              <button
+                type="button"
+                title={leadRule.ruleName}
+                onClick={() => openChapter('basis')}
+                className="verdict-basis"
+              >
+                {leadRule.ruleName}
+                {decision.matchedRules.length > 1 && `等 ${decision.matchedRules.length} 条规则`}
+              </button>
+            ) : (
+              '没有触发任何限制规则'
+            )}
+          </dd>
+        </dl>
+
+        {decision.transferToHuman && (
+          <p className="verdict-reason rise">
+            <strong className="font-semibold">建议转人工核保。</strong>
+            {decision.transferReasons.join('；')}
+          </p>
+        )}
+
+        <div className="rise mt-[2.4vh] flex flex-wrap items-center gap-x-4 gap-y-3">
+          <button type="button" onClick={onOpenExport} className="btn btn-solid">
+            导出咨询单
+          </button>
+          <button type="button" onClick={onBackToEdit} className="btn">
+            修订要素
+          </button>
+          <button type="button" onClick={onRestart} className="link">
+            再算一款
+          </button>
+        </div>
+      </section>
+
+      {/* 往下翻：为什么、是什么、带什么 */}
+      <div ref={detailRef} className="verdict-detail">
+        <div className="verdict-index">
+          {chapters.map((c) => (
             <button
+              key={c.id}
               type="button"
-              onClick={onOpenExport}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#0F4C81] text-white hover:bg-[#0B3B66] transition"
+              aria-current={activeChapter === c.id ? 'page' : undefined}
+              onClick={() => openChapter(c.id)}
+              className="navitem"
             >
-              <FileDown className="w-3.5 h-3.5" />
-              导出咨询单 / 附名片
+              <span className="dot" />
+              {c.label}
             </button>
-            <button
-              type="button"
-              onClick={onBackToEdit}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              修订要素
-            </button>
-          </div>
+          ))}
+          <p className="ml-auto hidden text-right text-fine leading-[1.6] text-[var(--ink-2)] lg:block">
+            {decision.disclaimer}
+          </p>
         </div>
 
-        {/* 关键核保条件汇总 */}
-        <div className="p-4 space-y-3 text-xs">
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="p-2.5 rounded-lg bg-[#F6F8FA] border border-slate-200">
-              <div className="text-slate-500">加费信息</div>
-              <div className="mt-0.5 font-semibold text-slate-900 tabular-nums">
-                {decision.extraRateInfo}
-              </div>
-            </div>
-            <div className="p-2.5 rounded-lg bg-[#F6F8FA] border border-slate-200">
-              <div className="text-slate-500">除外部位</div>
-              <div className="mt-0.5 font-semibold text-slate-900">
-                {decision.exclusionPartsText}
-              </div>
-            </div>
-            <div className="p-2.5 rounded-lg bg-[#F6F8FA] border border-slate-200">
-              <div className="text-slate-500">延期月数</div>
-              <div className="mt-0.5 font-semibold text-slate-900 tabular-nums">
-                {decision.deferMonthsInfo}
-              </div>
-            </div>
-          </div>
-
-          {/* 转人工原因与未收录异常 */}
-          {decision.transferReasons.length > 0 && (
-            <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-950 space-y-1">
-              <div className="flex items-center gap-1.5 font-semibold">
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                人工核保关注点与未收录临床异常
-              </div>
-              <ul className="list-disc pl-4 space-y-0.5 text-amber-900">
-                {decision.transferReasons.map((r) => (
-                  <li key={r}>{r}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {decision.missingInfoHints.length > 0 && (
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 space-y-1">
-              <div className="font-medium text-slate-800">缺失信息提示</div>
-              <ul className="list-disc pl-4 space-y-0.5">
-                {decision.missingInfoHints.map((hint) => (
-                  <li key={hint}>{hint}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* 命中规则溯源列表 */}
+        <section data-chapter="basis" className="chapter">
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="font-semibold text-slate-900 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#0F4C81]" />
-                命中规则溯源（{decision.matchedRules.length} 条）
-              </span>
-              {savedCase && onJumpToAdminCases && (
-                <button
-                  type="button"
-                  onClick={onJumpToAdminCases}
-                  className="text-[11px] text-[#0F4C81] hover:underline"
-                >
-                  已留痕入台账 · 去后台复核导出 PDF →
-                </button>
-              )}
-            </div>
-
+            <h2 className="t-title">为什么是这个结论</h2>
+            <p className="mt-4 max-w-[16em] text-[var(--ink-2)]">
+              每一条都能在规则库里查到编号，也能看到是被哪项要素触发的。
+            </p>
+            {savedCase && onJumpToAdminCases && (
+              <button type="button" onClick={onJumpToAdminCases} className="link mt-5">
+                已入台账，去核保工作台复核
+              </button>
+            )}
+          </div>
+          <div>
             {decision.matchedRules.length === 0 ? (
-              <div className="p-3 rounded-lg bg-emerald-50/70 border border-emerald-200 text-emerald-900">
-                未触发任何加费、除外、延期或拒保限制规则，当前核心指标满足该产品标准体承保条件。
-              </div>
+              <p className="max-w-[34em] text-sub leading-[1.85]">
+                没有触发任何加费、除外、延期或拒保规则，当前核心指标满足该产品的标准体承保条件。
+              </p>
             ) : (
-              <div className="space-y-2">
+              <ul>
                 {decision.matchedRules.map((hit) => (
-                  <div
+                  <li
                     key={`${hit.ruleCode}-${hit.ruleName}`}
-                    className="p-3 rounded-lg border border-slate-200 bg-white space-y-1.5"
+                    className="border-b border-[var(--line)] py-6 first:pt-0"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
-                          {hit.ruleCode}
-                        </span>
-                        <span className="font-medium text-slate-900">{hit.ruleName}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700">
-                          {hit.ruleSource === 'disease_tree' ? '精细决策树' : '通用规则库'}
-                        </span>
-                      </div>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+                      <h3 className="text-sub font-semibold">{hit.ruleName}</h3>
                       <ConclusionBadge conclusion={hit.conclusion} />
                     </div>
-                    <p className="text-slate-600 leading-relaxed">{hit.description}</p>
-                    <div className="text-[11px] text-slate-500">
-                      命中要素：<span className="text-slate-800">{hit.hitFacts.join('；')}</span>
-                    </div>
-                  </div>
+                    <p className="mt-1.5 max-w-[42em]">{hit.description}</p>
+                    <p className="mt-2 text-note text-[var(--ink-2)]">
+                      {hit.ruleCode}，
+                      {hit.ruleSource === 'disease_tree' ? '来自精细追问树' : '来自通用规则库'}，因{' '}
+                      {hit.hitFacts.join('、')} 命中
+                    </p>
+                  </li>
                 ))}
+              </ul>
+            )}
+
+            {decision.missingInfoHints.length > 0 && (
+              <div className="pt-7">
+                <h3 className="text-lede font-semibold">还缺这些信息</h3>
+                <ul className="mt-2 max-w-[42em] list-disc space-y-1 pl-5">
+                  {decision.missingInfoHints.map((hint) => (
+                    <li key={hint}>{hint}</li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>
+        </section>
 
-          {/* 强制免责声明 */}
-          <div className="pt-2 border-t border-slate-200 text-[11px] text-slate-500 leading-relaxed">
-            <strong>合规免责声明：</strong>
-            {decision.disclaimer}
-          </div>
-        </div>
-      </div>
-
-      {/* 2. 医学科普卡片（对接业务课件 Slide 31） */}
-      {decision.popCards.length > 0 && (
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-[#0F4C81]" />
-            <h4 className="text-sm font-semibold text-slate-900">
-              相关健康异常医学科普（含权威出处）
-            </h4>
-          </div>
-          <div className="space-y-3">
-            {decision.popCards.map((card) => (
-              <div
-                key={card.diseaseName}
-                className="p-3 rounded-lg bg-[#F8FAFC] border border-slate-200 space-y-1.5 text-xs"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-slate-900">{card.diseaseName}</span>
-                  <span className="text-[11px] text-slate-500">{card.category}</span>
-                </div>
-                <p className="text-slate-700 leading-relaxed">{card.summary}</p>
-                <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
-                  <span>参考来源：{card.authoritySource}</span>
-                  {card.authorityUrl && (
-                    <a
-                      href={card.authorityUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-0.5 text-[#0F4C81] hover:underline"
-                    >
-                      查看出处
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                  <span>数据更新：{card.updatedAt}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 3. 正式投保所需核保资料清单 + 缺失影响提示 */}
-      {decision.requiredDocsSummary.length > 0 && (
-        <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-          <div className="flex items-center gap-2">
-            <ClipboardList className="w-4 h-4 text-teal-700" />
-            <h4 className="text-sm font-semibold text-slate-900">
-              正式投保所需核保资料清单与完整性提示
-            </h4>
-          </div>
-          <div className="space-y-3 text-xs">
-            {decision.requiredDocsSummary.map((item) => (
-              <div
-                key={item.disease}
-                className="p-3 rounded-lg border border-slate-200 space-y-1.5"
-              >
-                <div className="font-semibold text-slate-900">{item.disease}</div>
-                <ul className="list-disc pl-4 space-y-0.5 text-slate-700">
-                  {item.docs.map((doc) => (
-                    <li key={doc}>{doc}</li>
-                  ))}
-                </ul>
-                {item.missingImpact && (
-                  <div className="mt-1.5 p-2 rounded bg-amber-50/70 text-amber-900 text-[11px] leading-relaxed">
-                    <strong>资料不全影响：</strong>
-                    {item.missingImpact}
+        {decision.popCards.length > 0 && (
+          <section data-chapter="science" className="chapter">
+            <div>
+              <h2 className="t-title">这些指标是什么意思</h2>
+              <p className="mt-4 max-w-[16em] text-[var(--ink-2)]">
+                给不学医的人看的解释，每篇都标了出处和更新时间。
+              </p>
+            </div>
+            <div className="space-y-12">
+              {decision.popCards.map((card) => (
+                <article key={card.diseaseName}>
+                  <div className="flex items-baseline gap-4">
+                    <h3 className="t-section">{card.diseaseName}</h3>
+                    <span className="text-note text-[var(--ink-2)]">{card.category}</span>
                   </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+                  <p className="mt-3 max-w-[38em] text-lede leading-[1.9]">{card.summary}</p>
+                  <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-note text-[var(--ink-2)]">
+                    <span>参考来源：{card.authoritySource}</span>
+                    {card.authorityUrl && (
+                      <a
+                        href={card.authorityUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="link inline-flex items-center gap-0.5 text-ink"
+                      >
+                        查看出处
+                        <ArrowUpRight className="size-4" strokeWidth={1.8} />
+                      </a>
+                    )}
+                    <span>数据更新：{card.updatedAt}</span>
+                  </p>
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {decision.requiredDocsSummary.length > 0 && (
+          <section data-chapter="docs" className="chapter">
+            <div>
+              <h2 className="t-title">正式投保要带什么</h2>
+              <p className="mt-4 max-w-[16em] text-[var(--ink-2)]">
+                资料越全，核保越快。缺了会怎样，也一并写明。
+              </p>
+            </div>
+            <div className="space-y-12">
+              {decision.requiredDocsSummary.map((item) => (
+                <div key={item.disease}>
+                  <h3 className="t-section">{item.disease}</h3>
+                  <ul className="mt-3 max-w-[42em] list-disc space-y-1.5 pl-5 text-lede leading-[1.75]">
+                    {item.docs.map((doc) => (
+                      <li key={doc}>{doc}</li>
+                    ))}
+                  </ul>
+                  {item.missingImpact && (
+                    <p className="mt-4 max-w-[42em] text-[var(--ink-2)]">
+                      <strong className="font-semibold text-ink">资料不全的影响：</strong>
+                      {item.missingImpact}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* 强制免责声明 */}
+        <p className="mt-4 border-t border-[var(--line)] px-[var(--gutter)] py-8 text-note text-[var(--ink-2)]">
+          <strong className="font-semibold">合规免责声明：</strong>
+          {decision.disclaimer}
+        </p>
+      </div>
     </div>
   );
 }

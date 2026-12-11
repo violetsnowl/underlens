@@ -1,15 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  CheckCircle2,
-  CircleAlert,
-  Eye,
-  FileText,
-  MessageSquareText,
-  Search,
-  Trash2,
-  UserCheck,
-  X,
-} from 'lucide-react';
 import { filterCases } from '@/core/adminHelpers';
 import {
   buildReviewedTerms,
@@ -23,6 +12,7 @@ import {
 import type { CaseReviewUpdate, MessageRecord, UnderwritingCaseRecord } from '@/core/types';
 import { repository } from '@/services/repository';
 import { ConclusionBadge } from '../ConclusionBadge';
+import { Drawer } from '../ui/Drawer';
 import { UnderwritingReportModal } from './UnderwritingReportModal';
 
 interface CaseReviewViewProps {
@@ -45,6 +35,12 @@ const TERM_INPUTS: Array<{
 ];
 
 const CONCLUSIONS = ['标准体承保', '加费承保', '除外责任', '延期承保', '拒保', '转人工'] as const;
+
+const REVIEW_OPTIONS = [
+  { value: '已确认', hint: '采纳系统结论' },
+  { value: '人工调整', hint: '改成我的判断' },
+  { value: '待复核', hint: '先放着，退回待复核' },
+] as const;
 
 export function CaseReviewView({
   cases,
@@ -183,33 +179,31 @@ export function CaseReviewView({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="rise">
+      <div className="page-head">
         <div>
-          <h1 className="text-lg font-semibold text-slate-900">核保结论管理与人工复核台</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            全量留痕台账（共 {cases.length} 条）· 支持案件对话回溯、核保员人工复核改判与 17+4 标准核保结论 PDF 导出
+          <h1 className="t-title">核保结论管理</h1>
+          <p className="mt-1.5 text-[var(--ink-2)]">
+            共 {cases.length} 件留痕，当前筛出 {filtered.length} 件
           </p>
         </div>
       </div>
 
-      {/* 检索与过滤条（对齐 Slide 34） */}
-      <div className="bg-white border border-slate-200 rounded-lg p-3 flex flex-wrap items-center gap-2.5 text-xs">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索结论编号 / 客户名 / 会话ID / 产品名称 / 命中规则…"
-            className="w-full pl-8 pr-3 py-1.5 rounded-md border border-slate-300 focus:outline-none focus:border-[#0F4C81]"
-          />
-        </div>
+      <div className="mb-6 flex flex-wrap items-end gap-x-8 gap-y-3">
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="搜编号、客户、产品或规则"
+          aria-label="搜索案件"
+          className="inp min-w-48 flex-1 !text-lede"
+        />
 
         <select
           value={conclusion}
           onChange={(e) => setConclusion(e.target.value)}
-          className="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white"
+          aria-label="按核保结论筛选"
+          className="inp !w-auto"
         >
           <option value="全部">全部核保结论</option>
           {CONCLUSIONS.map((c) => (
@@ -222,7 +216,8 @@ export function CaseReviewView({
         <select
           value={reviewStatus}
           onChange={(e) => setReviewStatus(e.target.value)}
-          className="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white"
+          aria-label="按复核状态筛选"
+          className="inp !w-auto"
         >
           <option value="全部">全部复核状态</option>
           <option value="待复核">待复核</option>
@@ -233,7 +228,8 @@ export function CaseReviewView({
         <select
           value={transferOnly}
           onChange={(e) => setTransferOnly(e.target.value as 'all' | 'yes' | 'no')}
-          className="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white"
+          aria-label="按转人工状态筛选"
+          className="inp !w-auto"
         >
           <option value="all">全部转人工状态</option>
           <option value="yes">仅需转人工</option>
@@ -241,105 +237,93 @@ export function CaseReviewView({
         </select>
       </div>
 
-      {/* 台账主表（对齐 Slide 34） */}
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-[#F8FAFC] border-b border-slate-200 text-slate-500">
+      <div className="overflow-x-auto">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>客户</th>
+              <th>结论</th>
+              <th className="hidden min-[1360px]:table-cell">条款</th>
+              <th>产品</th>
+              <th className="hidden min-[1360px]:table-cell">核保要素</th>
+              <th>复核</th>
+              <th>编号与时间</th>
+              <th>
+                <span className="sr-only">操作</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.length === 0 ? (
               <tr>
-                <th className="px-3.5 py-2.5 font-medium">结论编号</th>
-                <th className="px-3.5 py-2.5 font-medium">用户 / 手机号</th>
-                <th className="px-3.5 py-2.5 font-medium">核保结论</th>
-                <th className="px-3.5 py-2.5 font-medium">咨询产品</th>
-                <th className="px-3.5 py-2.5 font-medium">核保要素摘要</th>
-                <th className="px-3.5 py-2.5 font-medium">加费 / 除外 / 延期</th>
-                <th className="px-3.5 py-2.5 font-medium">转人工</th>
-                <th className="px-3.5 py-2.5 font-medium">复核状态</th>
-                <th className="px-3.5 py-2.5 font-medium">创建时间</th>
-                <th className="px-3.5 py-2.5 font-medium text-right">操作</th>
+                <td colSpan={8} className="!py-12 text-[var(--ink-2)]">
+                  {cases.length > 0
+                    ? '没有符合条件的案件，换个条件试试'
+                    : '还没有案件。在「预核保」里完成一次试算，案件会自动留痕到这里'}
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 tabular-nums">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={10} className="px-4 py-10 text-center text-slate-400">
-                    暂无匹配的核保结论台账。在「客户预核保端」完成一次预核保即可生成留痕记录。
+            ) : (
+              filtered.map((c) => (
+                <tr
+                  key={c.caseNo}
+                  className={selectedCaseNo === c.caseNo ? 'bg-[var(--wash)]' : undefined}
+                >
+                  <td className="whitespace-nowrap">
+                    <div className="font-semibold">{c.customerName}</div>
+                    {c.customerPhoneMasked !== '-' && (
+                      <div className="text-note text-[var(--ink-2)]">{c.customerPhoneMasked}</div>
+                    )}
                   </td>
-                </tr>
-              ) : (
-                filtered.map((c) => (
-                  <tr
-                    key={c.caseNo}
-                    className={`hover:bg-slate-50/80 ${
-                      selectedCaseNo === c.caseNo ? 'bg-sky-50/50' : ''
-                    }`}
-                  >
-                    <td className="px-3.5 py-2.5 font-mono text-slate-700 whitespace-nowrap">
-                      {c.caseNo}
-                    </td>
-                    <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      <div className="font-medium text-slate-900">{c.customerName}</div>
-                      <div className="text-[11px] text-slate-400">{c.customerPhoneMasked}</div>
-                    </td>
-                    <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      <ConclusionBadge conclusion={c.finalConclusion} />
-                      {c.finalConclusion !== c.autoConclusion && (
-                        <div className="text-[10px] text-slate-400 mt-0.5">
-                          原自动：{c.autoConclusion}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-3.5 py-2.5 whitespace-nowrap text-slate-700">
-                      {c.productName}
-                      <div className="text-[10px] font-mono text-slate-400">{c.productCode}</div>
-                    </td>
-                    <td className="px-3.5 py-2.5 max-w-[220px] truncate text-slate-600" title={c.factsSummary}>
-                      {c.factsSummary}
-                    </td>
-                    <td
-                      className="px-3.5 py-2.5 max-w-[160px] truncate text-slate-600"
+                  <td className="whitespace-nowrap">
+                    <ConclusionBadge conclusion={c.finalConclusion} />
+                    {c.finalConclusion !== c.autoConclusion && (
+                      <div className="text-note text-[var(--ink-2)]">
+                        系统原判：{c.autoConclusion}
+                      </div>
+                    )}
+                  </td>
+                  <td className="hidden min-[1360px]:table-cell">
+                    <div
+                      className="line-clamp-2 min-w-[6rem] max-w-[8.5rem] text-note leading-[1.6]"
                       title={formatTermsLine(c)}
                     >
                       {formatTermsLine(c) || '-'}
-                    </td>
-                    <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      {c.transferToHuman ? (
-                        <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">
-                          是
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">否</span>
-                      )}
-                    </td>
-                    <td className="px-3.5 py-2.5 whitespace-nowrap">
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap">
+                    <div>{c.productName}</div>
+                    <div className="text-note text-[var(--ink-2)]">{c.productCode}</div>
+                  </td>
+                  <td className="hidden min-[1360px]:table-cell">
+                    <div
+                      className="line-clamp-2 min-w-[7rem] max-w-[9rem] text-note leading-[1.6]"
+                      title={c.factsSummary}
+                    >
+                      {c.factsSummary}
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap">
+                    <div className="flex items-center gap-2">
                       <span
-                        className={`px-2 py-0.5 rounded text-[11px] font-medium border ${
-                          c.reviewStatus === '待复核'
-                            ? 'bg-amber-50 border-amber-200 text-amber-800'
-                            : c.reviewStatus === '人工调整'
-                              ? 'bg-indigo-50 border-indigo-200 text-indigo-800'
-                              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        }`}
-                      >
-                        {c.reviewStatus}
-                      </span>
-                    </td>
-                    <td className="px-3.5 py-2.5 whitespace-nowrap text-slate-500">{c.createdAt}</td>
-                    <td className="px-3.5 py-2.5 whitespace-nowrap text-right space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedCaseNo(c.caseNo)}
-                        className="inline-flex items-center gap-0.5 text-[#0F4C81] hover:underline"
-                      >
-                        <Eye className="w-3 h-3" />
+                        aria-hidden="true"
+                        className={c.reviewStatus === '待复核' ? 'dot' : 'dot dot-on'}
+                      />
+                      {c.reviewStatus}
+                    </div>
+                    {c.transferToHuman && (
+                      <div className="pl-4.5 text-note text-[var(--ink-2)]">建议转人工</div>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap">
+                    <div>{c.caseNo}</div>
+                    <div className="text-note text-[var(--ink-2)]">{c.createdAt}</div>
+                  </td>
+                  <td>
+                    <div className="flex flex-col items-end min-[1360px]:flex-row min-[1360px]:gap-x-5">
+                      <button type="button" onClick={() => setSelectedCaseNo(c.caseNo)} className="link">
                         复核详情
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setReportCase(c)}
-                        className="inline-flex items-center gap-0.5 text-teal-700 hover:underline"
-                      >
-                        <FileText className="w-3 h-3" />
+                      <button type="button" onClick={() => setReportCase(c)} className="link">
                         导出PDF
                       </button>
                       {c.id !== null && c.id !== undefined && (
@@ -351,124 +335,122 @@ export function CaseReviewView({
                               if (selectedCaseNo === c.caseNo) setSelectedCaseNo(null);
                             }
                           }}
-                          className="inline-flex items-center gap-0.5 text-rose-600 hover:underline"
+                          className="link text-alarm"
                         >
-                          <Trash2 className="w-3 h-3" />
+                          删除
                         </button>
                       )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
 
-      {/* 案件详情 + 对话回放 + 人工复核抽屉 */}
       {selectedCase && (
-        <div
-          className="fixed inset-0 z-40 bg-slate-950/35 flex justify-end"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSelectedCaseNo(null);
-          }}
+        <Drawer
+          width={900}
+          label="案件复核"
+          title={`${selectedCase.customerName}，${selectedCase.finalConclusion}`}
+          note={
+            <>
+              {selectedCase.productName}，编号 {selectedCase.caseNo}，创建于 {selectedCase.createdAt}
+              <br />
+              会话 {selectedCase.sessionId}
+            </>
+          }
+          actions={
+            <button type="button" onClick={() => setReportCase(selectedCase)} className="btn btn-sm">
+              预览与导出报告
+            </button>
+          }
+          onClose={() => setSelectedCaseNo(null)}
         >
-          <div className="w-full max-w-3xl bg-white h-full border-l border-slate-200 flex flex-col">
-            <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-semibold text-slate-900">
-                    案件复核详情 · {selectedCase.caseNo}
-                  </h2>
-                  <ConclusionBadge conclusion={selectedCase.finalConclusion} />
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {selectedCase.productName}（{selectedCase.productCode}）· 会话 {selectedCase.sessionId} · 创建于 {selectedCase.createdAt}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setReportCase(selectedCase)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#0F4C81] text-white hover:bg-[#0B3B66]"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  预览 / 导出标准 PDF 报告
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedCaseNo(null)}
-                  className="p-1.5 rounded-md text-slate-500 hover:bg-slate-100"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+          <div className="drawer-body">
+            <section>
+              <h3 className="t-section">系统怎么判的</h3>
+              <p className="mt-4 text-body leading-[1.8]">{selectedCase.factsSummary}</p>
 
-            <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
-              {/* 1. 结构化核保要素快照与命中规则 */}
-              <section className="border border-slate-200 rounded-lg p-4 space-y-2.5">
-                <div className="font-semibold text-slate-900">核保要素快照与自动规则命中</div>
-                <div className="p-2.5 rounded bg-[#F8FAFC] border border-slate-200 text-slate-700 leading-relaxed">
-                  {selectedCase.factsSummary}
+              <dl className="mt-6 grid grid-cols-3 gap-x-8">
+                <div>
+                  <dt className="text-note text-[var(--ink-2)]">加费</dt>
+                  <dd className="text-lede font-semibold">
+                    {getAutoTerms(selectedCase).extraRateInfo}
+                  </dd>
                 </div>
-                <div className="grid grid-cols-3 gap-2 text-slate-700">
-                  <div>加费：{getAutoTerms(selectedCase).extraRateInfo}</div>
-                  <div>除外：{getAutoTerms(selectedCase).exclusionParts}</div>
-                  <div>延期：{getAutoTerms(selectedCase).deferMonthsInfo}</div>
+                <div>
+                  <dt className="text-note text-[var(--ink-2)]">除外</dt>
+                  <dd className="text-lede font-semibold">
+                    {getAutoTerms(selectedCase).exclusionParts}
+                  </dd>
                 </div>
-                {selectedCase.matchedRules.length > 0 && (
-                  <div className="space-y-1.5 pt-1">
-                    {selectedCase.matchedRules.map((hit) => (
-                      <div
-                        key={`${hit.ruleCode}-${hit.ruleName}`}
-                        className="p-2.5 rounded border border-slate-200 bg-white flex flex-wrap justify-between gap-2"
-                      >
-                        <div>
-                          <span className="font-mono text-slate-500 mr-1.5">[{hit.ruleCode}]</span>
-                          <span className="font-medium text-slate-900">{hit.ruleName}</span>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            {hit.description} · 命中：{hit.hitFacts.join('，')}
-                          </div>
-                        </div>
+                <div>
+                  <dt className="text-note text-[var(--ink-2)]">延期</dt>
+                  <dd className="text-lede font-semibold">
+                    {getAutoTerms(selectedCase).deferMonthsInfo}
+                  </dd>
+                </div>
+              </dl>
+
+              {selectedCase.matchedRules.length > 0 && (
+                <ul className="mt-6 divide-y divide-[var(--line)] border-y border-[var(--line)]">
+                  {selectedCase.matchedRules.map((hit) => (
+                    <li key={`${hit.ruleCode}-${hit.ruleName}`} className="py-4">
+                      <div className="flex flex-wrap items-center justify-between gap-x-4">
+                        <span className="font-semibold">{hit.ruleName}</span>
                         <ConclusionBadge conclusion={hit.conclusion} />
                       </div>
+                      <p>{hit.description}</p>
+                      <p className="text-note text-[var(--ink-2)]">
+                        {hit.ruleCode}，因 {hit.hitFacts.join('，')} 命中
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {selectedCase.unmatchedAnomalies.length > 0 && (
+                <p className="note mt-5">
+                  规则库没有收录：{selectedCase.unmatchedAnomalies.join('、')}
+                </p>
+              )}
+            </section>
+
+            <section className="mt-12 border-t border-[var(--line)] pt-10">
+              {/* 人工复核表单（金融合规必留人工裁决环节） */}
+              <form onSubmit={handleSubmitReview}>
+                <h3 className="t-section">你的复核意见</h3>
+
+                <fieldset className="mt-5 min-w-0">
+                  <legend className="text-note text-[var(--ink-2)]">复核状态</legend>
+                  <div className="mt-2 grid grid-cols-3 gap-6">
+                    {REVIEW_OPTIONS.map(({ value, hint }) => (
+                      <label key={value} className="flex items-start gap-3">
+                        <input
+                          type="radio"
+                          name="reviewStatus"
+                          className="tick mt-1"
+                          checked={revStatus === value}
+                          onChange={() => handleStatusChange(value)}
+                        />
+                        <span>
+                          <span className="block text-item font-semibold leading-[1.6]">
+                            {value}
+                          </span>
+                          <span className="block text-note leading-[1.5] text-[var(--ink-2)]">
+                            {hint}
+                          </span>
+                        </span>
+                      </label>
                     ))}
                   </div>
-                )}
-                {selectedCase.unmatchedAnomalies.length > 0 && (
-                  <div className="p-2.5 rounded bg-amber-50 border border-amber-200 text-amber-900">
-                    <strong>未收录临床异常：</strong>
-                    {selectedCase.unmatchedAnomalies.join('、')}
-                  </div>
-                )}
-              </section>
+                </fieldset>
 
-              {/* 2. 人工复核表单（金融合规必留人工裁决环节） */}
-              <form
-                onSubmit={handleSubmitReview}
-                className="border border-[#0F4C81]/30 rounded-lg p-4 space-y-3 bg-[#F8FAFC]"
-              >
-                <div className="font-semibold text-slate-900 flex items-center gap-1.5">
-                  <UserCheck className="w-4 h-4 text-[#0F4C81]" />
-                  核保员人工复核操作
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <label className="block">
-                    <span className="text-slate-600">复核状态</span>
-                    <select
-                      value={revStatus}
-                      onChange={(e) => handleStatusChange(e.target.value)}
-                      className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
-                    >
-                      <option value="已确认">已确认（采纳自动结论）</option>
-                      <option value="人工调整">人工调整结论</option>
-                      <option value="待复核">退回待复核</option>
-                    </select>
-                  </label>
-                  <label className="block">
-                    <span className="text-slate-600">最终核保结论</span>
+                <div className="mt-8 grid grid-cols-2 gap-x-8 gap-y-6">
+                  <label className="box">
+                    <span>最终核保结论</span>
                     <select
                       value={revConclusion}
                       onChange={(e) => {
@@ -477,7 +459,7 @@ export function CaseReviewView({
                           setRevStatus('人工调整');
                         }
                       }}
-                      className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                      className="inp"
                     >
                       {CONCLUSIONS.map((c) => (
                         <option key={c} value={c}>
@@ -486,40 +468,13 @@ export function CaseReviewView({
                       ))}
                     </select>
                   </label>
-                  <label className="block">
-                    <span className="text-slate-600">核保员姓名</span>
-                    <input
-                      type="text"
-                      value={revName}
-                      onChange={(e) => setRevName(e.target.value)}
-                      className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="text-slate-600">工单号（同步写入报告）</span>
-                    <input
-                      type="text"
-                      value={revWorkOrder}
-                      onChange={(e) => setRevWorkOrder(e.target.value)}
-                      placeholder="WO-20261210-01"
-                      className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono"
-                    />
-                  </label>
-                  <label className="flex items-center gap-2 pt-5 col-span-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={revTransfer}
-                      onChange={(e) => setRevTransfer(e.target.checked)}
-                    />
-                    <span className="text-slate-700">标记为「需要人工核保跟进」</span>
-                  </label>
 
                   {TERM_INPUTS.map(({ key, label, placeholder, numeric }) => {
                     const requirement = REVIEW_TERM_FIELDS[revConclusion]?.[key];
                     if (!requirement) return null;
                     return (
-                      <label key={key} className="block">
-                        <span className="text-slate-600">
+                      <label key={key} className="box">
+                        <span>
                           {label}
                           {requirement === 'required' ? ' *' : '（可选）'}
                         </span>
@@ -529,91 +484,106 @@ export function CaseReviewView({
                           value={revTerms[key]}
                           onChange={(e) => handleTermChange(key, e.target.value)}
                           placeholder={placeholder}
-                          className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                          className="inp"
                         />
                       </label>
                     );
                   })}
+
+                  <label className="box">
+                    <span>核保员姓名</span>
+                    <input
+                      type="text"
+                      value={revName}
+                      onChange={(e) => setRevName(e.target.value)}
+                      className="inp"
+                    />
+                  </label>
+                  <label className="box">
+                    <span>工单号（同步写入报告）</span>
+                    <input
+                      type="text"
+                      value={revWorkOrder}
+                      onChange={(e) => setRevWorkOrder(e.target.value)}
+                      placeholder="WO-20261210-01"
+                      className="inp"
+                    />
+                  </label>
                 </div>
 
                 {revStatus === '人工调整' && (
-                  <p className="text-slate-500">
+                  <p className="mt-5 text-[var(--ink-2)]">
                     系统原判：{describeAutoOutcome(selectedCase)}。保存后报告以上方填写的结论和条款为准。
                   </p>
                 )}
 
-                <label className="block">
-                  <span className="text-slate-600">人工核保复核意见 / 批注</span>
+                <label className="mt-6 flex w-fit items-center gap-3 text-item">
+                  <input
+                    type="checkbox"
+                    className="tick"
+                    checked={revTransfer}
+                    onChange={(e) => setRevTransfer(e.target.checked)}
+                  />
+                  需要人工核保跟进
+                </label>
+
+                <label className="box mt-6">
+                  <span>复核意见</span>
                   <textarea
-                    rows={2}
+                    rows={3}
                     value={revNote}
                     onChange={(e) => setRevNote(e.target.value)}
-                    placeholder="填写核保员核对病历/体检单后的最终意见或补充材料要求…"
-                    className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    placeholder="填写核对病历、体检单后的最终意见，或需要补充的材料"
+                    className="inp"
                   />
                 </label>
 
-                <div className="flex items-center justify-between gap-3">
-                  <div
-                    className={`flex items-center gap-1 ${
-                      reviewFeedback?.ok ? 'text-emerald-700' : 'text-rose-700'
-                    }`}
-                  >
-                    {reviewFeedback && (
-                      <>
-                        {reviewFeedback.ok ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                        ) : (
-                          <CircleAlert className="w-3.5 h-3.5 shrink-0" />
-                        )}
-                        <span>{reviewFeedback.text}</span>
-                      </>
-                    )}
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={savingReview}
-                    className="px-4 py-1.5 rounded-md bg-[#0F4C81] text-white font-medium hover:bg-[#0B3B66] disabled:opacity-50"
-                  >
+                <div className="mt-6 flex items-center justify-between gap-6">
+                  {reviewFeedback ? (
+                    <p className="note" data-ok={reviewFeedback.ok} role="status">
+                      {reviewFeedback.text}
+                    </p>
+                  ) : (
+                    <span />
+                  )}
+                  <button type="submit" disabled={savingReview} className="btn btn-solid">
                     保存复核结果
                   </button>
                 </div>
               </form>
+            </section>
 
-              {/* 3. 完整对话留痕审计回放 */}
-              <section className="border border-slate-200 rounded-lg p-4 space-y-2.5">
-                <div className="font-semibold text-slate-900 flex items-center gap-1.5">
-                  <MessageSquareText className="w-4 h-4 text-slate-500" />
-                  原始对话留痕审计（{sessionMessages.length} 条）
-                </div>
-                {loadingMsgs ? (
-                  <div className="text-slate-400">正在加载历史会话记录…</div>
-                ) : sessionMessages.length === 0 ? (
-                  <div className="text-slate-400">未找到关联消息记录</div>
-                ) : (
-                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                    {sessionMessages.map((m) => (
+            <section className="mt-12 border-t border-[var(--line)] pt-10">
+              <div className="flex flex-wrap items-baseline gap-x-4">
+                <h3 className="t-section">当时的对话</h3>
+                <span className="text-[var(--ink-2)]">共 {sessionMessages.length} 条</span>
+              </div>
+              {loadingMsgs ? (
+                <p className="mt-5 text-[var(--ink-2)]">正在加载对话记录</p>
+              ) : sessionMessages.length === 0 ? (
+                <p className="mt-5 text-[var(--ink-2)]">没有找到这次会话的消息记录</p>
+              ) : (
+                <ol className="mt-5 space-y-5">
+                  {sessionMessages.map((m) => (
+                    <li key={m.id} className="grid grid-cols-[calc(110*var(--u))_minmax(0,1fr)] gap-x-6">
+                      <div className="text-note leading-[1.7] text-[var(--ink-2)]">
+                        <div>{m.role === 'user' ? '客户' : '助手'}</div>
+                        <div>{m.createdAt}</div>
+                      </div>
                       <div
-                        key={m.id}
-                        className={`p-2.5 rounded border text-xs whitespace-pre-wrap ${
-                          m.role === 'user'
-                            ? 'bg-sky-50/70 border-sky-200 text-slate-900'
-                            : 'bg-slate-50 border-slate-200 text-slate-700'
+                        className={`whitespace-pre-wrap text-body leading-[1.8] ${
+                          m.role === 'user' ? 'font-semibold' : ''
                         }`}
                       >
-                        <div className="text-[10px] text-slate-400 mb-1 flex justify-between">
-                          <span>{m.role === 'user' ? '客户 / 销售' : 'AI 问询助手'}</span>
-                          <span>{m.createdAt}</span>
-                        </div>
-                        {m.content}
+                        {m.content.replace(/\*\*/g, '')}
                       </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
           </div>
-        </div>
+        </Drawer>
       )}
 
       {reportCase && (

@@ -1,15 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
-import {
-  Download,
-  FileJson,
-  FileSpreadsheet,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Search,
-  Trash2,
-  Upload,
-} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { filterRules, generateNextRuleCode } from '@/core/adminHelpers';
 import { formatRuleHumanSummary } from '@/core/dsl';
 import {
@@ -22,8 +11,16 @@ import type { RuleRecord } from '@/core/types';
 import { ConclusionBadge } from '../ConclusionBadge';
 import { RuleEditorModal } from './RuleEditorModal';
 
+/** 从概览跳进来时预先带上的筛选条件 */
+export interface RuleLibrarySeed {
+  query?: string;
+  productType?: string;
+  conclusion?: string;
+}
+
 interface RuleLibraryViewProps {
   rules: RuleRecord[];
+  seed?: RuleLibrarySeed;
   onSaveRule: (rule: RuleRecord) => Promise<void>;
   onToggleRule: (ruleCode: string, enabled: boolean) => Promise<void>;
   onDeleteRule: (ruleCode: string) => Promise<void>;
@@ -36,6 +33,7 @@ const PAGE_SIZE = 20;
 
 export function RuleLibraryView({
   rules,
+  seed = {},
   onSaveRule,
   onToggleRule,
   onDeleteRule,
@@ -43,10 +41,10 @@ export function RuleLibraryView({
   onReplaceAll,
   onResetSeed,
 }: RuleLibraryViewProps) {
-  const [query, setQuery] = useState('');
-  const [productType, setProductType] = useState('全部');
+  const [query, setQuery] = useState(seed.query ?? '');
+  const [productType, setProductType] = useState(seed.productType ?? '全部');
   const [ruleType, setRuleType] = useState('全部');
-  const [conclusion, setConclusion] = useState('全部');
+  const [conclusion, setConclusion] = useState(seed.conclusion ?? '全部');
   const [status, setStatus] = useState<'all' | 'enabled' | 'disabled'>('all');
   const [page, setPage] = useState(1);
 
@@ -58,6 +56,26 @@ export function RuleLibraryView({
 
   const excelInputRef = useRef<HTMLInputElement | null>(null);
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
+
+  // 纯界面状态：「导入导出」面板是否展开
+  const [ioOpen, setIoOpen] = useState(false);
+  const ioRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!ioOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (!ioRef.current?.contains(e.target as Node)) setIoOpen(false);
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIoOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [ioOpen]);
 
   const filtered = useMemo(
     () => filterRules(rules, { query, productType, ruleType, conclusion, status }),
@@ -179,124 +197,174 @@ export function RuleLibraryView({
   };
 
   return (
-    <div className="space-y-4">
-      {/* 标题与热替换工具条 */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="rise">
+      <div className="page-head">
         <div>
-          <h1 className="text-lg font-semibold text-slate-900">无代码核保规则库</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            共 {rules.length} 条规则（筛选命中 {filtered.length} 条）· 支持可视化 AND/OR 编排、Excel 模板导入导出及 JSON 热替换
+          <h1 className="t-title">规则库</h1>
+          <p className="mt-1.5 text-[var(--ink-2)]">
+            共 {rules.length} 条，当前筛出 {filtered.length} 条
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <select
-            value={importMode}
-            onChange={(e) => setImportMode(e.target.value as 'merge' | 'replace')}
-            className="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700"
-            title="选择导入模式"
-          >
-            <option value="merge">导入模式：增量合并</option>
-            <option value="replace">导入模式：整库覆盖热替换</option>
-          </select>
+        <div className="flex flex-wrap items-center gap-3">
+          <div ref={ioRef} className="relative">
+            <button
+              type="button"
+              aria-expanded={ioOpen}
+              aria-controls="rule-io-panel"
+              onClick={() => setIoOpen((v) => !v)}
+              className="btn"
+            >
+              导入导出
+            </button>
 
-          <input
-            ref={excelInputRef}
-            type="file"
-            accept=".xlsx,.xls"
-            className="hidden"
-            onChange={(e) => handleExcelFile(e.target.files?.[0])}
-          />
-          <button
-            type="button"
-            onClick={() => excelInputRef.current?.click()}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-          >
-            <Upload className="w-3.5 h-3.5 text-emerald-700" />
-            导入 Excel
-          </button>
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
-            导出 Excel
-          </button>
+            {ioOpen && (
+              <div
+                id="rule-io-panel"
+                role="group"
+                aria-label="导入导出"
+                className="paper absolute right-0 top-full z-30 mt-3 w-80 p-6 text-body"
+              >
+                <fieldset className="m-0 border-0 p-0">
+                  <legend className="mb-2 p-0 text-note text-[var(--ink-2)]">导入方式</legend>
+                  <label className="flex items-start gap-3 py-1.5 leading-snug">
+                    <input
+                      type="radio"
+                      name="rule-import-mode"
+                      className="tick mt-0.5"
+                      checked={importMode === 'merge'}
+                      onChange={() => setImportMode('merge')}
+                    />
+                    <span>增量合并：更新已有的，补上新增的</span>
+                  </label>
+                  <label className="flex items-start gap-3 py-1.5 leading-snug">
+                    <input
+                      type="radio"
+                      name="rule-import-mode"
+                      className="tick mt-0.5"
+                      checked={importMode === 'replace'}
+                      onChange={() => setImportMode('replace')}
+                    />
+                    <span>整库覆盖：用文件替换全部规则</span>
+                  </label>
+                </fieldset>
 
-          <input
-            ref={jsonInputRef}
-            type="file"
-            accept=".json"
-            className="hidden"
-            onChange={(e) => handleJsonFile(e.target.files?.[0])}
-          />
-          <button
-            type="button"
-            onClick={() => jsonInputRef.current?.click()}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-          >
-            <FileJson className="w-3.5 h-3.5 text-[#0F4C81]" />
-            导入 JSON
-          </button>
-          <button
-            type="button"
-            onClick={handleExportJson}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-          >
-            <Download className="w-3.5 h-3.5 text-[#0F4C81]" />
-            导出 JSON
-          </button>
+                <div className="mt-4 space-y-4 border-t border-[var(--line)] pt-4">
+                  <div>
+                    <button
+                      type="button"
+                      className="link text-left"
+                      onClick={() => {
+                        excelInputRef.current?.click();
+                        setIoOpen(false);
+                      }}
+                    >
+                      导入 Excel
+                    </button>
+                    <p className="text-note leading-snug text-[var(--ink-2)]">
+                      按标准 10 列模板读取
+                    </p>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      className="link text-left"
+                      onClick={() => {
+                        handleExportExcel();
+                        setIoOpen(false);
+                      }}
+                    >
+                      导出 Excel
+                    </button>
+                    <p className="text-note leading-snug text-[var(--ink-2)]">
+                      标准 10 列模板，导出当前筛出的规则
+                    </p>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      className="link text-left"
+                      onClick={() => {
+                        jsonInputRef.current?.click();
+                        setIoOpen(false);
+                      }}
+                    >
+                      导入 JSON
+                    </button>
+                    <p className="text-note leading-snug text-[var(--ink-2)]">读取完整规则包</p>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      className="link text-left"
+                      onClick={() => {
+                        handleExportJson();
+                        setIoOpen(false);
+                      }}
+                    >
+                      导出 JSON
+                    </button>
+                    <p className="text-note leading-snug text-[var(--ink-2)]">
+                      完整规则包，含全部规则
+                    </p>
+                  </div>
+                </div>
 
-          <button
-            type="button"
-            onClick={async () => {
-              if (window.confirm('确认将规则库恢复为 677 条清洗基线（会清除手工改动）吗？')) {
-                await onResetSeed();
-                setFeedback({ ok: true, text: '已恢复至 677 条清洗基线规则库。' });
-              }
-            }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-            title="重置为 677 条清洗基线"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            重置基线
-          </button>
+                <div className="mt-4 border-t border-[var(--line)] pt-4">
+                  <button
+                    type="button"
+                    className="link text-left text-alarm"
+                    onClick={async () => {
+                      setIoOpen(false);
+                      if (window.confirm('确认把规则库恢复为 677 条初始规则吗？手工改动会被清除。')) {
+                        await onResetSeed();
+                        setFeedback({ ok: true, text: '已恢复为 677 条初始规则。' });
+                      }
+                    }}
+                  >
+                    恢复为 677 条初始规则
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
-          <button
-            type="button"
-            onClick={handleCreateRule}
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-[#0F4C81] text-white font-medium hover:bg-[#0B3B66]"
-          >
-            <Plus className="w-3.5 h-3.5" />
+          <button type="button" onClick={handleCreateRule} className="btn btn-solid">
             新建规则
           </button>
         </div>
       </div>
 
+      <input
+        ref={excelInputRef}
+        type="file"
+        accept=".xlsx,.xls"
+        className="hidden"
+        aria-label="选择要导入的 Excel 文件"
+        onChange={(e) => handleExcelFile(e.target.files?.[0])}
+      />
+      <input
+        ref={jsonInputRef}
+        type="file"
+        accept=".json"
+        className="hidden"
+        aria-label="选择要导入的 JSON 文件"
+        onChange={(e) => handleJsonFile(e.target.files?.[0])}
+      />
+
       {feedback && (
-        <div
-          className={`px-3.5 py-2.5 rounded-lg border text-xs flex items-center justify-between ${
-            feedback.ok
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-              : 'bg-rose-50 border-rose-200 text-rose-900'
-          }`}
-        >
-          <span>{feedback.text}</span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="text-[11px] underline ml-4"
-          >
-            关闭
+        <div className="mb-6 flex items-baseline justify-between gap-6">
+          <p className="note" data-ok={feedback.ok} role="status">
+            {feedback.text}
+          </p>
+          <button type="button" onClick={() => setFeedback(null)} className="link">
+            知道了
           </button>
         </div>
       )}
 
-      {/* 筛选栏（对齐 Slide 32） */}
-      <div className="bg-white border border-slate-200 rounded-lg p-3 flex flex-wrap items-center gap-2.5 text-xs">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+      <div className="mb-5 flex flex-wrap items-end gap-x-8 gap-y-4">
+        <div className="min-w-48 flex-1">
           <input
             type="text"
             value={query}
@@ -304,8 +372,9 @@ export function RuleLibraryView({
               setQuery(e.target.value);
               setPage(1);
             }}
-            placeholder="搜索规则编号 / 规则名称 / 条件 / 描述…"
-            className="w-full pl-8 pr-3 py-1.5 rounded-md border border-slate-300 focus:outline-none focus:border-[#0F4C81]"
+            placeholder="搜编号、名称、条件或描述"
+            aria-label="搜索规则"
+            className="inp text-lede"
           />
         </div>
 
@@ -315,9 +384,10 @@ export function RuleLibraryView({
             setProductType(e.target.value);
             setPage(1);
           }}
-          className="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white"
+          aria-label="按险种筛选"
+          className="inp w-auto"
         >
-          <option value="全部">全部产品类型</option>
+          <option value="全部">全部险种</option>
           <option value="健康险">健康险</option>
           <option value="重疾险">重疾险</option>
           <option value="寿险">寿险</option>
@@ -331,7 +401,8 @@ export function RuleLibraryView({
             setRuleType(e.target.value);
             setPage(1);
           }}
-          className="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white"
+          aria-label="按规则类型筛选"
+          className="inp w-auto"
         >
           <option value="全部">全部规则类型</option>
           <option value="核保规则">核保规则</option>
@@ -344,7 +415,8 @@ export function RuleLibraryView({
             setConclusion(e.target.value);
             setPage(1);
           }}
-          className="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white"
+          aria-label="按核保结论筛选"
+          className="inp w-auto"
         >
           <option value="全部">全部核保结论</option>
           <option value="标准体承保">标准体承保</option>
@@ -361,7 +433,8 @@ export function RuleLibraryView({
             setStatus(e.target.value as 'all' | 'enabled' | 'disabled');
             setPage(1);
           }}
-          className="px-2.5 py-1.5 rounded-md border border-slate-300 bg-white"
+          aria-label="按状态筛选"
+          className="inp w-auto"
         >
           <option value="all">全部状态</option>
           <option value="enabled">仅已启用</option>
@@ -369,98 +442,110 @@ export function RuleLibraryView({
         </select>
       </div>
 
-      {/* 规则数据表 */}
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-[#F8FAFC] border-b border-slate-200 text-slate-500">
+      <div className="overflow-x-auto">
+        <table className="tbl min-w-245 table-fixed">
+          <colgroup>
+            <col className="w-26" />
+            <col className="w-[21%]" />
+            <col className="w-33" />
+            <col className="w-19" />
+            <col className="w-24" />
+            <col />
+            <col className="w-26" />
+            <col className="w-23" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>编号</th>
+              <th>规则名称</th>
+              <th>核保结论</th>
+              <th>优先级</th>
+              <th>险种</th>
+              <th>触发条件</th>
+              <th>状态</th>
+              <th>
+                <span className="sr-only">操作</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {pageRows.length === 0 ? (
               <tr>
-                <th className="px-3.5 py-2.5 font-medium">编号</th>
-                <th className="px-3.5 py-2.5 font-medium">规则名称</th>
-                <th className="px-3.5 py-2.5 font-medium">核保结论</th>
-                <th className="px-3.5 py-2.5 font-medium">优先级</th>
-                <th className="px-3.5 py-2.5 font-medium">产品类型</th>
-                <th className="px-3.5 py-2.5 font-medium">触发条件</th>
-                <th className="px-3.5 py-2.5 font-medium">状态</th>
-                <th className="px-3.5 py-2.5 font-medium text-right">操作</th>
+                <td colSpan={8}>
+                  <p className="py-10 text-center text-[var(--ink-2)]">
+                    没有符合条件的规则，换个关键词或清空筛选试试
+                  </p>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 tabular-nums">
-              {pageRows.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-slate-400">
-                    无符合筛选条件的规则
-                  </td>
-                </tr>
-              ) : (
-                pageRows.map((r) => (
-                  <tr
-                    key={r.ruleCode}
-                    className={`hover:bg-slate-50/80 ${!r.enabled ? 'opacity-55' : ''}`}
-                  >
-                    <td className="px-3.5 py-2.5 font-mono text-slate-600 whitespace-nowrap">
-                      {r.ruleCode}
-                    </td>
-                    <td className="px-3.5 py-2.5">
-                      <div className="font-medium text-slate-900 max-w-[220px] truncate" title={r.ruleName}>
+            ) : (
+              pageRows.map((r) => {
+                const summary = formatRuleHumanSummary(r.andClauses, r.orClauses);
+                return (
+                  <tr key={r.ruleCode} className={r.enabled ? undefined : 'text-[var(--ink-2)]'}>
+                    <td className="whitespace-nowrap">{r.ruleCode}</td>
+                    <td>
+                      <div className="line-clamp-2 font-semibold" title={r.ruleName}>
                         {r.ruleName}
                       </div>
-                      <div className="text-[11px] text-slate-400 max-w-[220px] truncate" title={r.description}>
+                      <div
+                        className="line-clamp-1 text-note text-[var(--ink-2)]"
+                        title={r.description}
+                      >
                         {r.description}
                       </div>
                     </td>
-                    <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      <div className="flex flex-col items-start gap-0.5">
-                        <ConclusionBadge conclusion={r.conclusion} />
-                        {r.extraRate !== null && (
-                          <span className="text-[10px] text-amber-700">+{r.extraRate}%</span>
-                        )}
-                        {r.exclusionParts && (
-                          <span className="text-[10px] text-sky-700 max-w-[120px] truncate" title={r.exclusionParts}>
-                            {r.exclusionParts}
-                          </span>
-                        )}
-                      </div>
+                    <td>
+                      <ConclusionBadge conclusion={r.conclusion} />
+                      {r.extraRate !== null && (
+                        <div className="text-note text-[var(--ink-2)]">加费 {r.extraRate}%</div>
+                      )}
+                      {r.exclusionParts && (
+                        <div
+                          className="line-clamp-1 text-note text-[var(--ink-2)]"
+                          title={r.exclusionParts}
+                        >
+                          除外：{r.exclusionParts}
+                        </div>
+                      )}
+                      {r.deferMonths != null && (
+                        <div className="text-note text-[var(--ink-2)]">
+                          延期 {r.deferMonths} 个月
+                        </div>
+                      )}
                     </td>
-                    <td className="px-3.5 py-2.5 text-slate-700">{r.priority}</td>
-                    <td className="px-3.5 py-2.5 whitespace-nowrap text-slate-700">
+                    <td>{r.priority}</td>
+                    <td className="whitespace-nowrap">
                       {r.productType}
-                      <div className="text-[10px] text-slate-400">{r.ruleType}</div>
+                      <div className="text-note text-[var(--ink-2)]">{r.ruleType}</div>
                     </td>
-                    <td className="px-3.5 py-2.5 max-w-[300px]">
-                      <div className="text-slate-700 truncate" title={r.conditionExpr}>
+                    <td>
+                      <div className="line-clamp-2 break-all" title={r.conditionExpr}>
                         {r.conditionExpr}
                       </div>
-                      <div
-                        className="text-[11px] text-slate-400 truncate"
-                        title={formatRuleHumanSummary(r.andClauses, r.orClauses)}
-                      >
-                        {formatRuleHumanSummary(r.andClauses, r.orClauses)}
+                      <div className="line-clamp-1 text-note text-[var(--ink-2)]" title={summary}>
+                        {summary}
                       </div>
                     </td>
-                    <td className="px-3.5 py-2.5 whitespace-nowrap">
+                    <td className="whitespace-nowrap">
                       <button
                         type="button"
+                        role="switch"
+                        aria-checked={r.enabled}
                         onClick={() => onToggleRule(r.ruleCode, !r.enabled)}
-                        className={`px-2 py-0.5 rounded text-[11px] font-medium border ${
-                          r.enabled
-                            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                            : 'bg-slate-100 border-slate-200 text-slate-500'
-                        }`}
+                        className="switch"
                       >
                         {r.enabled ? '启用' : '停用'}
                       </button>
                     </td>
-                    <td className="px-3.5 py-2.5 whitespace-nowrap text-right space-x-2">
+                    <td className="whitespace-nowrap text-right">
                       <button
                         type="button"
                         onClick={() => {
                           setEditorIsNew(false);
                           setEditorRule(r);
                         }}
-                        className="inline-flex items-center gap-0.5 text-[#0F4C81] hover:underline"
+                        className="link"
                       >
-                        <Pencil className="w-3 h-3" />
                         编辑
                       </button>
                       <button
@@ -470,42 +555,40 @@ export function RuleLibraryView({
                             onDeleteRule(r.ruleCode);
                           }
                         }}
-                        className="inline-flex items-center gap-0.5 text-rose-600 hover:underline"
+                        className="link ml-5 text-alarm"
                       >
-                        <Trash2 className="w-3 h-3" />
                         删除
                       </button>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
 
-        {/* 分页条 */}
-        <div className="px-4 py-2.5 border-t border-slate-200 bg-[#F8FAFC] flex items-center justify-between text-xs text-slate-600 tabular-nums">
-          <span>
-            第 {safePage} / {totalPages} 页 · 显示 {pageRows.length} / {filtered.length} 条
-          </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={safePage <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="px-2.5 py-1 rounded border border-slate-300 bg-white disabled:opacity-40 hover:bg-slate-50"
-            >
-              上一页
-            </button>
-            <button
-              type="button"
-              disabled={safePage >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="px-2.5 py-1 rounded border border-slate-300 bg-white disabled:opacity-40 hover:bg-slate-50"
-            >
-              下一页
-            </button>
-          </div>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+        <span className="text-[var(--ink-2)]">
+          第 {safePage} / {totalPages} 页，本页 {pageRows.length} 条
+        </span>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            disabled={safePage <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="btn btn-sm"
+          >
+            上一页
+          </button>
+          <button
+            type="button"
+            disabled={safePage >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            className="btn btn-sm"
+          >
+            下一页
+          </button>
         </div>
       </div>
 

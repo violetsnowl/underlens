@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, FlaskConical, Plus, Trash2, X, XCircle } from 'lucide-react';
 import {
   extractReferencedFields,
   formatGroupsToDsl,
@@ -9,6 +8,7 @@ import {
 import { evaluateSingleRule } from '@/core/engine';
 import { FIELD_SCHEMA } from '@/core/seedData';
 import type { CustomerFacts, DslClause, DslOperator, RuleRecord } from '@/core/types';
+import { Drawer } from '../ui/Drawer';
 
 interface RuleEditorModalProps {
   open: boolean;
@@ -251,13 +251,18 @@ export function RuleEditorModal({
   ) => {
     const schema = getFieldSchema(clause.field);
     const operators: DslOperator[] = schema?.operators || ['等于', '大于等于', '小于等于', '患有'];
+    const no = idx + 1;
 
     return (
-      <div key={`${group}-${idx}`} className="grid grid-cols-12 gap-2 items-center">
+      <div
+        key={`${group}-${idx}`}
+        className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)_auto] items-end gap-x-4"
+      >
         <select
           value={clause.field}
           onChange={(e) => updateClause(group, idx, { field: e.target.value })}
-          className="col-span-4 px-2 py-1.5 text-xs rounded border border-slate-300 bg-white"
+          aria-label={`第 ${no} 条条件的字段`}
+          className="inp"
         >
           {FIELD_SCHEMA.map((f) => (
             <option key={f.name} value={f.name}>
@@ -271,7 +276,8 @@ export function RuleEditorModal({
           onChange={(e) =>
             updateClause(group, idx, { operator: e.target.value as DslOperator })
           }
-          className="col-span-3 px-2 py-1.5 text-xs rounded border border-slate-300 bg-white"
+          aria-label={`第 ${no} 条条件的运算符`}
+          className="inp"
         >
           {operators.map((op) => (
             <option key={op} value={op}>
@@ -280,104 +286,85 @@ export function RuleEditorModal({
           ))}
         </select>
 
-        <div className="col-span-4">
-          {schema?.values && schema.values.length > 0 ? (
-            <select
-              value={String(clause.value)}
-              onChange={(e) => updateClause(group, idx, { value: e.target.value })}
-              className="w-full px-2 py-1.5 text-xs rounded border border-slate-300 bg-white"
-            >
-              <option value="">请选择</option>
-              {schema.values.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              type={schema?.type === 'number' ? 'number' : 'text'}
-              step={schema?.type === 'number' ? 'any' : undefined}
-              value={String(clause.value)}
-              onChange={(e) => updateClause(group, idx, { value: e.target.value })}
-              placeholder={schema?.type === 'number' ? `数值 (${schema.unit || ''})` : '输入标准值'}
-              className="w-full px-2 py-1.5 text-xs rounded border border-slate-300 tabular-nums"
-            />
-          )}
-        </div>
+        {schema?.values && schema.values.length > 0 ? (
+          <select
+            value={String(clause.value)}
+            onChange={(e) => updateClause(group, idx, { value: e.target.value })}
+            aria-label={`第 ${no} 条条件的比较值`}
+            className="inp"
+          >
+            <option value="">请选择</option>
+            {schema.values.map((v) => (
+              <option key={v} value={v}>
+                {v}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            type={schema?.type === 'number' ? 'number' : 'text'}
+            step={schema?.type === 'number' ? 'any' : undefined}
+            value={String(clause.value)}
+            onChange={(e) => updateClause(group, idx, { value: e.target.value })}
+            placeholder={schema?.type === 'number' ? `数值 (${schema.unit || ''})` : '输入标准值'}
+            aria-label={`第 ${no} 条条件的比较值`}
+            className="inp"
+          />
+        )}
 
         <button
           type="button"
           onClick={() => removeClause(group, idx)}
-          className="col-span-1 p-1.5 text-slate-400 hover:text-rose-600 flex justify-center"
-          aria-label="删除条件"
+          aria-label={`移除第 ${no} 条条件`}
+          className="link mb-2.5 text-alarm"
         >
-          <Trash2 className="w-3.5 h-3.5" />
+          移除
         </button>
       </div>
     );
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-950/40 flex items-center justify-center p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <Drawer
+      width={1120}
+      label="规则编辑"
+      title={isNew ? '新建规则' : `编辑规则 ${draft.ruleCode}`}
+      note="保存后立即对前台生效"
+      onClose={onClose}
     >
-      <div className="bg-white rounded-xl border border-slate-200 w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
-        {/* 顶栏 */}
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              {isNew ? '新建核保规则' : `编辑核保规则 · ${draft.ruleCode}`}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              无代码可视化规则配置 · 保存后即时同步本地 SQLite 并对前台预核保生效
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* 主体左右双栏（1:1 对齐 Slide 33 结构） */}
-        <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* 左栏 7 列：基本信息 + AND 条件组 + OR 条件组 */}
-          <div className="lg:col-span-7 space-y-5 text-xs">
-            <section className="border border-slate-200 rounded-lg p-4 space-y-3.5">
-              <div className="font-semibold text-slate-900">基本信息</div>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block">
-                  <span className="text-slate-600">规则编号</span>
+      <div className="drawer-body">
+        <div className="grid grid-cols-1 gap-x-14 gap-y-12 min-[1024px]:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          {/* 左栏：基本信息与触发条件 */}
+          <div className="min-w-0 space-y-12">
+            <section>
+              <h3 className="mb-5 text-lede font-semibold">基本信息</h3>
+              <div className="grid grid-cols-2 gap-x-8 gap-y-6">
+                <label className="box">
+                  <span>规则编号</span>
                   <input
                     type="text"
                     value={draft.ruleCode}
                     disabled={!isNew}
                     onChange={(e) => setDraft({ ...draft, ruleCode: e.target.value })}
-                    className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 font-mono disabled:bg-slate-100 disabled:text-slate-500"
+                    className="inp"
                   />
                 </label>
-                <label className="block">
-                  <span className="text-slate-600">规则名称 *</span>
+                <label className="box">
+                  <span>规则名称 *</span>
                   <input
                     type="text"
                     value={draft.ruleName}
                     onChange={(e) => setDraft({ ...draft, ruleName: e.target.value })}
-                    placeholder="如：高血压2级及以上加费承保规则"
-                    className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300"
+                    placeholder="如：高血压加费承保规则"
+                    className="inp"
                   />
                 </label>
-                <label className="block">
-                  <span className="text-slate-600">适用产品类型 *</span>
+                <label className="box">
+                  <span>适用产品类型 *</span>
                   <select
                     value={draft.productType}
                     onChange={(e) => setDraft({ ...draft, productType: e.target.value })}
-                    className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="inp"
                   >
                     {PRODUCT_TYPES.map((t) => (
                       <option key={t} value={t}>
@@ -386,12 +373,12 @@ export function RuleEditorModal({
                     ))}
                   </select>
                 </label>
-                <label className="block">
-                  <span className="text-slate-600">规则类型</span>
+                <label className="box">
+                  <span>规则类型</span>
                   <select
                     value={draft.ruleType}
                     onChange={(e) => setDraft({ ...draft, ruleType: e.target.value })}
-                    className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="inp"
                   >
                     {RULE_TYPES.map((t) => (
                       <option key={t} value={t}>
@@ -400,23 +387,23 @@ export function RuleEditorModal({
                     ))}
                   </select>
                 </label>
-                <label className="block">
-                  <span className="text-slate-600">优先级（数字越小越优先）</span>
+                <label className="box">
+                  <span>优先级（数字越小越优先）</span>
                   <input
                     type="number"
                     min={1}
                     max={999}
                     value={draft.priority}
                     onChange={(e) => setDraft({ ...draft, priority: Number(e.target.value) || 10 })}
-                    className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 tabular-nums"
+                    className="inp"
                   />
                 </label>
-                <label className="block">
-                  <span className="text-slate-600">核保结论 *</span>
+                <label className="box">
+                  <span>核保结论 *</span>
                   <select
                     value={draft.conclusion}
                     onChange={(e) => setDraft({ ...draft, conclusion: e.target.value })}
-                    className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="inp"
                   >
                     {CONCLUSIONS.map((c) => (
                       <option key={c} value={c}>
@@ -425,114 +412,107 @@ export function RuleEditorModal({
                     ))}
                   </select>
                 </label>
-              </div>
 
-              {/* 结论动态参数 */}
-              {draft.conclusion === '加费承保' && (
-                <label className="block">
-                  <span className="text-slate-600">加费比例 (%)</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={500}
-                    step="1"
-                    value={draft.extraRate ?? ''}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        extraRate: e.target.value === '' ? null : Number(e.target.value),
-                      })
-                    }
-                    placeholder="如 20 表示加费 20%"
-                    className="mt-1 w-48 px-2.5 py-1.5 rounded border border-slate-300 tabular-nums"
-                  />
-                </label>
-              )}
-              {draft.conclusion === '除外责任' && (
-                <label className="block">
-                  <span className="text-slate-600">除外部位（逗号分隔）</span>
-                  <input
-                    type="text"
-                    value={draft.exclusionParts}
-                    onChange={(e) => setDraft({ ...draft, exclusionParts: e.target.value })}
-                    placeholder="如：脂肪肝及其并发症"
-                    className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300"
-                  />
-                </label>
-              )}
-              {draft.conclusion === '延期承保' && (
-                <label className="block">
-                  <span className="text-slate-600">延期月数</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={120}
-                    value={draft.deferMonths ?? ''}
-                    onChange={(e) =>
-                      setDraft({
-                        ...draft,
-                        deferMonths: e.target.value === '' ? null : Number(e.target.value),
-                      })
-                    }
-                    placeholder="如 6 表示延期 6 个月"
-                    className="mt-1 w-48 px-2.5 py-1.5 rounded border border-slate-300 tabular-nums"
-                  />
-                </label>
-              )}
+                {/* 结论动态参数 */}
+                {draft.conclusion === '加费承保' && (
+                  <label className="box">
+                    <span>加费比例 (%)</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={500}
+                      step="1"
+                      value={draft.extraRate ?? ''}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          extraRate: e.target.value === '' ? null : Number(e.target.value),
+                        })
+                      }
+                      placeholder="如 20 表示加费 20%"
+                      className="inp"
+                    />
+                  </label>
+                )}
+                {draft.conclusion === '除外责任' && (
+                  <label className="box">
+                    <span>除外部位（逗号分隔）</span>
+                    <input
+                      type="text"
+                      value={draft.exclusionParts}
+                      onChange={(e) => setDraft({ ...draft, exclusionParts: e.target.value })}
+                      placeholder="如：脂肪肝及其并发症"
+                      className="inp"
+                    />
+                  </label>
+                )}
+                {draft.conclusion === '延期承保' && (
+                  <label className="box">
+                    <span>延期月数</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={120}
+                      value={draft.deferMonths ?? ''}
+                      onChange={(e) =>
+                        setDraft({
+                          ...draft,
+                          deferMonths: e.target.value === '' ? null : Number(e.target.value),
+                        })
+                      }
+                      placeholder="如 6 表示延期 6 个月"
+                      className="inp"
+                    />
+                  </label>
+                )}
+              </div>
             </section>
 
-            {/* 触发条件双组配置 */}
-            <section className="border border-slate-200 rounded-lg p-4 space-y-4">
-              <div>
-                <div className="font-semibold text-slate-900">触发条件配置</div>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  AND 组内全部满足，OR 组内任一满足；两组同时配置时需同时成立才命中
-                </p>
-              </div>
+            <section>
+              <h3 className="text-lede font-semibold">触发条件</h3>
+              <p className="mt-1 text-note text-[var(--ink-2)]">
+                两组都填时，需要同时成立才算命中
+              </p>
 
               {/* AND 条件组 */}
-              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-slate-200 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-medium text-[#0F4C81]">
-                    AND 条件组（全部满足 · {draft.andClauses.length} 条）
+              <div className="mt-6">
+                <div className="mb-3 flex items-baseline justify-between gap-4">
+                  <span className="font-medium">
+                    全部满足（AND）
+                    <span className="ml-2 text-note font-normal text-[var(--ink-2)]">
+                      {draft.andClauses.length} 条
+                    </span>
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => addClause('andClauses')}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#0F4C81]/40 bg-white text-[#0F4C81] hover:bg-[#0F4C81] hover:text-white transition"
-                  >
-                    <Plus className="w-3 h-3" />
+                  <button type="button" onClick={() => addClause('andClauses')} className="link">
                     添加条件
                   </button>
                 </div>
                 {draft.andClauses.length === 0 ? (
-                  <div className="text-[11px] text-slate-400">未配置 AND 条件（可仅用 OR 组）</div>
+                  <p className="text-[var(--ink-2)]">未配置 AND 条件，可以只用 OR 组</p>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="space-y-4">
                     {draft.andClauses.map((cl, idx) => renderClauseRow('andClauses', cl, idx))}
                   </div>
                 )}
               </div>
 
               {/* OR 条件组 */}
-              <div className="p-3 rounded-lg bg-[#F8FAFC] border border-slate-200 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-medium text-amber-800">
-                    OR 条件组（任一满足，可留空 · {draft.orClauses.length} 条）
+              <div className="mt-9">
+                <div className="mb-3 flex items-baseline justify-between gap-4">
+                  <span className="font-medium">
+                    任一满足（OR，可留空）
+                    <span className="ml-2 text-note font-normal text-[var(--ink-2)]">
+                      {draft.orClauses.length} 条
+                    </span>
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => addClause('orClauses')}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded border border-amber-300 bg-white text-amber-800 hover:bg-amber-50 transition"
-                  >
-                    <Plus className="w-3 h-3" />
+                  <button type="button" onClick={() => addClause('orClauses')} className="link">
                     添加条件
                   </button>
                 </div>
                 {draft.orClauses.length === 0 ? (
-                  <div className="text-[11px] text-slate-400">未启用 OR 条件组</div>
+                  <p className="text-[var(--ink-2)]">未启用 OR 条件组</p>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="space-y-4">
                     {draft.orClauses.map((cl, idx) => renderClauseRow('orClauses', cl, idx))}
                   </div>
                 )}
@@ -540,60 +520,38 @@ export function RuleEditorModal({
             </section>
           </div>
 
-          {/* 右栏 5 列：条件自测（自然语言预览 + 交互式实测沙箱） + 核保描述 */}
-          <div className="lg:col-span-5 space-y-5 text-xs">
-            <section className="border border-slate-200 rounded-lg p-4 space-y-3 bg-[#F8FAFC]">
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-900 flex items-center gap-1.5">
-                  <FlaskConical className="w-3.5 h-3.5 text-[#0F4C81]" />
-                  条件自测与自然语言预览
-                </span>
-                <span className="text-[11px] text-slate-500">
-                  引用 {referencedFields.length} 个索引字段
-                </span>
-              </div>
-
-              {referencedFields.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {referencedFields.map((f) => (
-                    <span
-                      key={f}
-                      className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700 font-medium text-[11px]"
-                    >
-                      {f}
-                    </span>
-                  ))}
-                </div>
+          {/* 右栏：规则含义、试一试、核保描述 */}
+          <div className="min-w-0 space-y-12">
+            <section>
+              <h3 className="text-lede font-semibold">这条规则的意思是</h3>
+              <p className="mt-3 font-serif text-head font-bold leading-[1.6]">{humanSummary}</p>
+              {dslPreview && (
+                <p className="mt-3 break-all text-note text-[var(--ink-2)]">
+                  条件原文：{dslPreview}
+                </p>
               )}
+            </section>
 
-              <div className="p-3 rounded-md bg-white border border-slate-200 space-y-1.5">
-                <div className="text-slate-800 leading-relaxed">{humanSummary}</div>
-                {dslPreview && (
-                  <div className="text-[11px] font-mono text-slate-500 pt-1 border-t border-slate-100 break-all">
-                    DSL：{dslPreview}
-                  </div>
-                )}
-              </div>
-
-              {/* 交互式输入自测 */}
-              {referencedFields.length > 0 && (
-                <div className="space-y-2 pt-2 border-t border-slate-200">
-                  <div className="text-[11px] font-medium text-slate-600">
-                    输入样本值实时校验命中结果（仅测试本规则）：
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
+            <section>
+              <h3 className="text-lede font-semibold">试一试</h3>
+              {referencedFields.length > 0 ? (
+                <>
+                  <p className="mt-1 text-note text-[var(--ink-2)]">
+                    这条规则用到 {referencedFields.length} 个字段，填上样本值看会不会命中，只测试本规则
+                  </p>
+                  <div className="mt-5 grid grid-cols-2 gap-x-8 gap-y-5">
                     {referencedFields.map((field) => {
                       const schema = getFieldSchema(field);
                       return (
-                        <label key={field} className="block">
-                          <span className="text-[11px] text-slate-500">{field}</span>
+                        <label key={field} className="box">
+                          <span>{field}</span>
                           {schema?.values && schema.values.length > 0 ? (
                             <select
                               value={testValues[field] || ''}
                               onChange={(e) =>
                                 setTestValues((prev) => ({ ...prev, [field]: e.target.value }))
                               }
-                              className="mt-0.5 w-full px-2 py-1 rounded border border-slate-300 bg-white text-xs"
+                              className="inp"
                             >
                               <option value="">不填</option>
                               {schema.values.map((v) => (
@@ -611,7 +569,7 @@ export function RuleEditorModal({
                                 setTestValues((prev) => ({ ...prev, [field]: e.target.value }))
                               }
                               placeholder={field === '疾病' ? '如 高血压' : '输入测试值'}
-                              className="mt-0.5 w-full px-2 py-1 rounded border border-slate-300 bg-white text-xs tabular-nums"
+                              className="inp"
                             />
                           )}
                         </label>
@@ -620,74 +578,68 @@ export function RuleEditorModal({
                   </div>
 
                   {selfTestResult && (
-                    <div
-                      className={`p-2.5 rounded-md border flex items-start gap-2 text-xs ${
-                        selfTestResult.matched
-                          ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                          : 'bg-white border-slate-200 text-slate-600'
-                      }`}
-                    >
+                    <div className="mt-6" role="status">
                       {selfTestResult.matched ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <>
+                          <p className="note" data-ok="true">
+                            命中，结论为{draft.conclusion}
+                          </p>
+                          {selfTestResult.hitFacts.length > 0 && (
+                            <p className="mt-1 pl-5 text-note text-[var(--ink-2)]">
+                              命中要素：{selfTestResult.hitFacts.join('，')}
+                            </p>
+                          )}
+                        </>
                       ) : (
-                        <XCircle className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                        <p className="flex items-center gap-2.5">
+                          <span className="dot" aria-hidden="true" />
+                          {Object.values(testValues).some((v) => v.trim())
+                            ? '这组数值不会命中'
+                            : '填上数值，这里会告诉你结果'}
+                        </p>
                       )}
-                      <div>
-                        <div className="font-medium">
-                          {selfTestResult.matched
-                            ? `命中本规则 → ${draft.conclusion}`
-                            : '当前样本未命中本规则'}
-                        </div>
-                        {selfTestResult.matched && selfTestResult.hitFacts.length > 0 && (
-                          <div className="text-[11px] mt-0.5 opacity-90">
-                            命中要素：{selfTestResult.hitFacts.join('，')}
-                          </div>
-                        )}
-                      </div>
                     </div>
                   )}
-                </div>
+                </>
+              ) : (
+                <p className="mt-2 text-[var(--ink-2)]">先在左边填好触发条件，这里就能试了</p>
               )}
             </section>
 
-            {/* 核保描述 */}
-            <section className="border border-slate-200 rounded-lg p-4 space-y-2">
-              <label className="block">
-                <span className="font-semibold text-slate-900">核保描述（展示于客户端依据与 PDF 报告）</span>
+            <section>
+              <label className="box">
+                <span className="text-lede font-semibold text-[var(--color-ink)]">核保描述</span>
+                <span className="mt-1 text-note">会出现在客户看到的依据和 PDF 报告里</span>
                 <textarea
                   rows={4}
                   value={draft.description}
                   onChange={(e) => setDraft({ ...draft, description: e.target.value })}
                   placeholder="例如：BMI在27到32之间，加费承保，加费比例15%。"
-                  className="mt-2 w-full px-3 py-2 rounded-md border border-slate-300 text-xs leading-relaxed"
+                  className="inp mt-2"
                 />
               </label>
             </section>
           </div>
         </div>
+      </div>
 
-        {/* 底部操作条 */}
-        <div className="px-6 py-3.5 border-t border-slate-200 bg-[#F8FAFC] flex items-center justify-between gap-4">
-          <div className="text-xs text-rose-700">{errorMsg}</div>
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-lg text-xs border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={handleSave}
-              className="px-4 py-2 rounded-lg text-xs font-medium bg-[#0F4C81] text-white hover:bg-[#0B3B66] disabled:opacity-50"
-            >
-              保存并立即生效
-            </button>
-          </div>
+      <div className="drawer-foot">
+        {errorMsg ? (
+          <p className="note" data-ok="false" role="alert">
+            {errorMsg}
+          </p>
+        ) : (
+          <span />
+        )}
+        <div className="flex shrink-0 items-center gap-3">
+          <button type="button" onClick={onClose} className="btn">
+            取消
+          </button>
+          <button type="button" disabled={saving} onClick={handleSave} className="btn btn-solid">
+            保存并立即生效
+          </button>
         </div>
       </div>
-    </div>
+    </Drawer>
   );
 }

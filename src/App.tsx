@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { SlidersHorizontal, Wifi, WifiOff } from 'lucide-react';
 import { AdminWorkspace, type AdminTabKey } from '@/components/admin/AdminWorkspace';
 import { ClientWorkspace } from '@/components/ClientWorkspace';
 import { ProviderSwitchDrawer } from '@/components/ProviderSwitchDrawer';
@@ -193,87 +192,51 @@ export default function App() {
     setView('admin');
   };
 
+  const navItems = [
+    { key: 'client', label: '预核保', count: 0 },
+    { key: 'admin', label: '核保工作台', count: data?.cases.length ?? 0 },
+  ] as const;
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F8FA] text-[#0F172A]">
-      {/* 顶栏双端工作台导航 */}
-      <header className="h-14 px-5 bg-white border-b border-slate-200 flex items-center justify-between gap-4 shrink-0 no-print">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-[#0F4C81] text-white flex items-center justify-center font-semibold text-sm shrink-0">
-            镜
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-semibold leading-tight text-slate-900 truncate">
-              核镜 UnderLens
-            </div>
-            <div className="text-[11px] text-slate-500 truncate">
-              智能预核保工作台 · {data?.mode === 'tauri-sqlite' ? '本地 SQLite' : 'Web 开发模式'}
-            </div>
-          </div>
-        </div>
-
-        {/* 客户端 / 核保后台一键切换 */}
-        <nav className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
-          <button
-            type="button"
-            onClick={() => setView('client')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition ${
-              view === 'client'
-                ? 'bg-white text-[#0F4C81]'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            客户预核保端
-          </button>
-          <button
-            type="button"
-            onClick={() => setView('admin')}
-            className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition inline-flex items-center gap-1.5 ${
-              view === 'admin'
-                ? 'bg-white text-[#0F4C81]'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            核保工作台
-            {data && data.cases.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded bg-[#0F4C81]/10 text-[#0F4C81] text-[10px] tabular-nums">
-                {data.cases.length}
-              </span>
-            )}
-          </button>
+    <div className="relative h-full overflow-clip">
+      <header className="no-print pointer-events-none absolute inset-x-0 top-0 z-30 flex h-[var(--header)] items-center px-[var(--gutter)]">
+        <div className="w-18.5 font-serif text-head font-black tracking-tight">核镜</div>
+        <nav aria-label="工作台切换" className="pointer-events-auto flex items-center gap-6">
+          {navItems.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-current={view === item.key ? 'page' : undefined}
+              onClick={() => setView(item.key)}
+              className="navitem"
+            >
+              <span className="dot" />
+              {item.label}
+              {item.count > 0 && <span className="text-fine font-normal">{item.count}</span>}
+            </button>
+          ))}
         </nav>
-
-        {/* 类 CC-Switch 快捷网关切换入口 */}
         <button
           type="button"
           onClick={() => setProviderDrawerOpen(true)}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs transition max-w-[260px]"
+          className="link pointer-events-auto ml-9 max-w-65 truncate text-note"
         >
-          {hasRemoteChatKey ? (
-            <Wifi className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-          ) : (
-            <WifiOff className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-          )}
-          <span className="truncate font-medium text-slate-700">
-            {hasRemoteChatKey
-              ? `${activeChatProvider?.name}`
-              : offlineFallbackEnabled
-                ? '离线演示兜底 · 点此配 API'
-                : '未配置模型 Key'}
-          </span>
-          <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          {hasRemoteChatKey
+            ? `模型：${activeChatProvider?.name}`
+            : offlineFallbackEnabled
+              ? '离线演示中，接入模型'
+              : '未配置模型，去设置'}
         </button>
       </header>
 
-      {/* 主内容区域 */}
-      <main className="flex-1 min-h-0">
+      <main className="h-full">
         {error ? (
-          <div className="max-w-3xl mx-auto mt-10 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
-            系统初始化失败：{error}
+          <div role="alert" className="max-w-2xl px-[var(--gutter)] pt-[24vh]">
+            <h1 className="t-title">系统没能启动</h1>
+            <p className="mt-4">初始化失败：{error}</p>
           </div>
         ) : !data ? (
-          <div className="p-12 text-center text-sm text-slate-500">
-            正在加载 677 条清洗规则、13 种疾病追问树与本地数据库…
-          </div>
+          <p className="px-[var(--gutter)] pt-[24vh] text-[var(--ink-2)]">正在打开本机规则库…</p>
         ) : view === 'client' ? (
           <ClientWorkspace
             products={data.products}
@@ -291,6 +254,7 @@ export default function App() {
           <AdminWorkspace
             key={adminMountKey}
             initialTab={adminInitialTab}
+            storageLabel={data.mode === 'tauri-sqlite' ? '数据存在本机 SQLite' : '网页开发模式，数据在浏览器'}
             rules={data.rules}
             products={data.products}
             diseaseTrees={data.diseaseTrees}

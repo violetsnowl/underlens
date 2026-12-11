@@ -1,10 +1,4 @@
 import { useState } from 'react';
-import {
-  ClipboardCheck,
-  LayoutDashboard,
-  Package,
-  Scale,
-} from 'lucide-react';
 import type {
   CaseReviewUpdate,
   DiseaseTreeRecord,
@@ -12,15 +6,17 @@ import type {
   RuleRecord,
   UnderwritingCaseRecord,
 } from '@/core/types';
+import { ADMIN_GROUNDS } from '../plate/palettes';
 import { AdminOverview } from './AdminOverview';
 import { CaseReviewView } from './CaseReviewView';
 import { ProductManagerView } from './ProductManagerView';
-import { RuleLibraryView } from './RuleLibraryView';
+import { RuleLibraryView, type RuleLibrarySeed } from './RuleLibraryView';
 
 export type AdminTabKey = 'overview' | 'rules' | 'products' | 'cases';
 
 interface AdminWorkspaceProps {
   initialTab?: AdminTabKey;
+  storageLabel: string;
   rules: RuleRecord[];
   products: ProductRecord[];
   diseaseTrees: DiseaseTreeRecord[];
@@ -37,20 +33,17 @@ interface AdminWorkspaceProps {
   onDeleteCase: (caseId: number) => Promise<void>;
 }
 
-const NAV_ITEMS: Array<{
-  key: AdminTabKey;
-  label: string;
-  icon: typeof LayoutDashboard;
-}> = [
-  { key: 'overview', label: '概览', icon: LayoutDashboard },
-  { key: 'rules', label: '规则库', icon: Scale },
-  { key: 'products', label: '产品管理', icon: Package },
-  { key: 'cases', label: '核保结论管理', icon: ClipboardCheck },
+const NAV_ITEMS: Array<{ key: AdminTabKey; label: string }> = [
+  { key: 'overview', label: '概览' },
+  { key: 'rules', label: '规则库' },
+  { key: 'products', label: '产品管理' },
+  { key: 'cases', label: '核保结论管理' },
 ];
 
 export function AdminWorkspace(props: AdminWorkspaceProps) {
   const [tab, setTab] = useState<AdminTabKey>(props.initialTab || 'overview');
   const [jumpCaseNo, setJumpCaseNo] = useState<string | null>(null);
+  const [ruleSeed, setRuleSeed] = useState<RuleLibrarySeed>({});
 
   const pendingCount = props.cases.filter((c) => c.reviewStatus === '待复核').length;
 
@@ -59,52 +52,46 @@ export function AdminWorkspace(props: AdminWorkspaceProps) {
     setTab('cases');
   };
 
-  return (
-    <div className="min-h-[calc(100vh-56px)] flex">
-      {/* 左侧 4 栏核保后台导航（对齐 Slide 32 / 34） */}
-      <aside className="w-52 shrink-0 bg-white border-r border-slate-200 p-3 flex flex-col justify-between no-print">
-        <nav className="space-y-1">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = tab === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setTab(item.key)}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
-                  active
-                    ? 'bg-[#0F4C81]/10 text-[#0F4C81]'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Icon className="w-4 h-4" />
-                  {item.label}
-                </span>
-                {item.key === 'cases' && pendingCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[10px] tabular-nums">
-                    {pendingCount}
-                  </span>
-                )}
-                {item.key === 'rules' && (
-                  <span className="text-[10px] text-slate-400 tabular-nums">
-                    {props.rules.length}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
+  const openRules = (seed: RuleLibrarySeed) => {
+    setRuleSeed(seed);
+    setTab('rules');
+  };
 
-        <div className="pt-3 border-t border-slate-100 px-2 text-[11px] text-slate-400 space-y-0.5">
-          <div>角色：核保师 / 核保员</div>
-          <div>引擎：本地确定性裁决</div>
-        </div>
+  return (
+    <div className="relative h-full">
+      <div
+        className="rail field-to-rail no-print"
+        style={{ backgroundColor: ADMIN_GROUNDS[tab] }}
+      />
+      {/* 左侧 4 栏核保后台导航（对齐 Slide 32 / 34） */}
+      <aside className="rail-nav no-print">
+        <nav aria-label="核保工作台栏目" className="flex flex-col items-start gap-2.5 text-item">
+          {NAV_ITEMS.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              aria-current={tab === item.key ? 'page' : undefined}
+              onClick={() => {
+                setRuleSeed({});
+                setTab(item.key);
+              }}
+              className="navitem"
+            >
+              <span className="dot" />
+              {item.label}
+              {item.key === 'cases' && pendingCount > 0 && (
+                <span title={`${pendingCount} 件待复核`} className="text-fine font-normal">
+                  {pendingCount}
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
+        <p className="text-fine leading-[1.7] text-[var(--ink-2)]">{props.storageLabel}</p>
       </aside>
 
       {/* 右侧主业务区 */}
-      <div className="flex-1 min-w-0 p-6 overflow-y-auto">
+      <div key={tab} className="desk">
         {tab === 'overview' && (
           <AdminOverview
             rules={props.rules}
@@ -112,13 +99,16 @@ export function AdminWorkspace(props: AdminWorkspaceProps) {
             diseaseTrees={props.diseaseTrees}
             cases={props.cases}
             onNavigateTab={setTab}
+            onOpenRules={openRules}
             onInspectCase={handleInspectCase}
           />
         )}
 
         {tab === 'rules' && (
           <RuleLibraryView
+            key={JSON.stringify(ruleSeed)}
             rules={props.rules}
+            seed={ruleSeed}
             onSaveRule={props.onSaveRule}
             onToggleRule={props.onToggleRule}
             onDeleteRule={props.onDeleteRule}

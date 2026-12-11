@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { ProductRecord, RuleRecord } from '@/core/types';
+import { getProductPlate } from '../plate/palettes';
+import { Drawer } from '../ui/Drawer';
 
 interface ProductManagerViewProps {
   products: ProductRecord[];
@@ -61,142 +62,130 @@ export function ProductManagerView({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="rise">
+      <div className="page-head">
         <div>
-          <h1 className="text-lg font-semibold text-slate-900">产品管理</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            维护前端客户可选险种产品与基础投保门槛（支持扩展防癌险映射演示）
+          <h1 className="t-title">产品管理</h1>
+          <p className="mt-1.5 text-[var(--ink-2)]">
+            客户在「预核保」里能选到的产品，以及各自的投保门槛。
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-[#0F4C81] text-white hover:bg-[#0B3B66] transition"
-        >
-          <Plus className="w-3.5 h-3.5" />
+        <button type="button" onClick={openCreate} className="btn btn-solid">
           新增产品
         </button>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-lg overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="bg-[#F8FAFC] border-b border-slate-200 text-slate-500">
-              <tr>
-                <th className="px-4 py-2.5 font-medium">产品编码</th>
-                <th className="px-4 py-2.5 font-medium">产品名称</th>
-                <th className="px-4 py-2.5 font-medium">适用险种</th>
-                <th className="px-4 py-2.5 font-medium">保额 / 投保门槛</th>
-                <th className="px-4 py-2.5 font-medium">关联规则数</th>
-                <th className="px-4 py-2.5 font-medium">状态</th>
-                <th className="px-4 py-2.5 font-medium text-right">操作</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 tabular-nums">
-              {products.map((p) => {
-                const linkedCount = rules.filter(
-                  (r) => r.enabled && r.productType === p.productType
-                ).length;
-                return (
-                  <tr key={p.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3 font-mono text-slate-700">{p.code}</td>
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-slate-900">{p.name}</div>
-                      <div className="text-[11px] text-slate-500 max-w-md truncate">{p.summary}</div>
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">{p.productType}</td>
-                    <td className="px-4 py-3 text-slate-600">
-                      {p.maxCoverage} · {p.ageMin}–{p.ageMax}岁 · 1–{p.occupationMax}类
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">{linkedCount} 条</td>
-                    <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => onSaveProduct({ ...p, enabled: !p.enabled })}
-                        className={`px-2 py-0.5 rounded text-[11px] font-medium border transition ${
-                          p.enabled
-                            ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                            : 'bg-slate-100 border-slate-200 text-slate-500'
-                        }`}
-                      >
-                        {p.enabled ? '已上架' : '已下架'}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3 text-right space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(p)}
-                        className="inline-flex items-center gap-1 text-[#0F4C81] hover:underline"
-                      >
-                        <Pencil className="w-3 h-3" />
-                        编辑
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(`确认删除产品「${p.name}」吗？`)) {
-                            onDeleteProduct(p.id);
-                          }
+      <div className="overflow-x-auto">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>产品</th>
+              <th>险种</th>
+              <th>保额与投保门槛</th>
+              <th>关联规则</th>
+              <th>状态</th>
+              <th>
+                <span className="sr-only">操作</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {products.map((p) => {
+              const linkedCount = rules.filter(
+                (r) => r.enabled && r.productType === p.productType
+              ).length;
+              const plate = getProductPlate(p);
+              return (
+                <tr key={p.id} className={p.enabled ? undefined : 'text-[var(--ink-2)]'}>
+                  <td className="w-[38%]">
+                    <div className="flex items-center gap-4">
+                      <span
+                        aria-hidden="true"
+                        className="seal"
+                        style={{
+                          backgroundColor: plate.palette.ground,
+                          color: plate.palette.figure[0],
                         }}
-                        className="inline-flex items-center gap-1 text-rose-600 hover:underline"
                       >
-                        <Trash2 className="w-3 h-3" />
-                        删除
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                        {plate.glyph}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-lede font-semibold">{p.name}</div>
+                        <div className="text-note text-[var(--ink-2)]">
+                          {p.code}，{p.summary}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap">{p.productType}</td>
+                  <td>
+                    {p.maxCoverage}
+                    <div className="text-note text-[var(--ink-2)]">
+                      {p.ageMin} 到 {p.ageMax} 岁，1 到 {p.occupationMax} 类职业
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap">{linkedCount} 条</td>
+                  <td className="whitespace-nowrap">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={p.enabled}
+                      onClick={() => onSaveProduct({ ...p, enabled: !p.enabled })}
+                      className="switch"
+                    >
+                      {p.enabled ? '已上架' : '已下架'}
+                    </button>
+                  </td>
+                  <td className="whitespace-nowrap text-right">
+                    <button type="button" onClick={() => openEdit(p)} className="link">
+                      编辑
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.confirm(`确认删除产品「${p.name}」吗？`)) {
+                          onDeleteProduct(p.id);
+                        }
+                      }}
+                      className="link ml-5 text-alarm"
+                    >
+                      删除
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
 
-      {/* 新增/编辑产品弹窗 */}
       {editing && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/35 flex items-center justify-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setEditing(null);
-          }}
+        <Drawer
+          width={560}
+          label="产品编辑"
+          title={products.some((p) => p.id === editing.id) ? '编辑产品' : '新增产品'}
+          onClose={() => setEditing(null)}
         >
-          <form
-            onSubmit={handleSubmit}
-            className="bg-white rounded-xl border border-slate-200 w-full max-w-xl overflow-hidden"
-          >
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900">
-                {products.some((p) => p.id === editing.id) ? '编辑产品' : '新增险种产品'}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                className="p-1 rounded text-slate-500 hover:bg-slate-100"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block">
-                  <span className="text-slate-600 font-medium">产品编码 *</span>
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            <div className="drawer-body space-y-6">
+              <div className="grid grid-cols-2 gap-x-8 gap-y-6">
+                <label className="box">
+                  <span>产品编码 *</span>
                   <input
                     required
                     type="text"
                     value={editing.code}
                     onChange={(e) => setEditing({ ...editing, code: e.target.value })}
                     placeholder="如 CANCER-001"
-                    className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 font-mono"
+                    className="inp"
                   />
                 </label>
-                <label className="block">
-                  <span className="text-slate-600 font-medium">适用险种 *</span>
+                <label className="box">
+                  <span>适用险种 *</span>
                   <select
                     value={editing.productType}
                     onChange={(e) => setEditing({ ...editing, productType: e.target.value })}
-                    className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 bg-white"
+                    className="inp"
                   >
                     {PRODUCT_TYPES.map((t) => (
                       <option key={t} value={t}>
@@ -207,39 +196,42 @@ export function ProductManagerView({
                 </label>
               </div>
 
-              <label className="block">
-                <span className="text-slate-600 font-medium">产品名称 *</span>
+              <label className="box">
+                <span>产品名称 *</span>
                 <input
                   required
                   type="text"
                   value={editing.name}
                   onChange={(e) => setEditing({ ...editing, name: e.target.value })}
                   placeholder="例如：瑞泰防癌医疗保"
-                  className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300"
+                  className="inp"
                 />
               </label>
 
-              <div className="grid grid-cols-4 gap-2.5">
-                <label className="block col-span-2">
-                  <span className="text-slate-600 font-medium">保额描述</span>
-                  <input
-                    type="text"
-                    value={editing.maxCoverage}
-                    onChange={(e) => setEditing({ ...editing, maxCoverage: e.target.value })}
-                    className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-slate-600 font-medium">最高年龄</span>
+              <label className="box">
+                <span>保额描述</span>
+                <input
+                  type="text"
+                  value={editing.maxCoverage}
+                  onChange={(e) => setEditing({ ...editing, maxCoverage: e.target.value })}
+                  className="inp"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-x-8">
+                <label className="box">
+                  <span>最高投保年龄（岁）</span>
                   <input
                     type="number"
                     value={editing.ageMax}
-                    onChange={(e) => setEditing({ ...editing, ageMax: Number(e.target.value) || 65 })}
-                    className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 tabular-nums"
+                    onChange={(e) =>
+                      setEditing({ ...editing, ageMax: Number(e.target.value) || 65 })
+                    }
+                    className="inp"
                   />
                 </label>
-                <label className="block">
-                  <span className="text-slate-600 font-medium">最高职业类</span>
+                <label className="box">
+                  <span>最高职业类别（1 到 6 类）</span>
                   <input
                     type="number"
                     min={1}
@@ -248,51 +240,43 @@ export function ProductManagerView({
                     onChange={(e) =>
                       setEditing({ ...editing, occupationMax: Number(e.target.value) || 4 })
                     }
-                    className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300 tabular-nums"
+                    className="inp"
                   />
                 </label>
               </div>
 
-              <label className="block">
-                <span className="text-slate-600 font-medium">产品简介</span>
+              <label className="box">
+                <span>产品简介</span>
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={editing.summary}
                   onChange={(e) => setEditing({ ...editing, summary: e.target.value })}
-                  className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300"
+                  className="inp"
                 />
               </label>
 
-              <label className="block">
-                <span className="text-slate-600 font-medium">标签（逗号分隔）</span>
+              <label className="box">
+                <span>标签（逗号分隔）</span>
                 <input
                   type="text"
                   value={tagsText}
                   onChange={(e) => setTagsText(e.target.value)}
                   placeholder="百万医疗，住院报销"
-                  className="mt-1 w-full px-2.5 py-1.5 rounded border border-slate-300"
+                  className="inp"
                 />
               </label>
             </div>
 
-            <div className="px-5 py-3 border-t border-slate-200 bg-[#F8FAFC] flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                className="px-3.5 py-1.5 rounded-md text-xs border border-slate-300 bg-white text-slate-700"
-              >
+            <div className="drawer-foot !justify-end">
+              <button type="button" onClick={() => setEditing(null)} className="btn">
                 取消
               </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-4 py-1.5 rounded-md text-xs font-medium bg-[#0F4C81] text-white hover:bg-[#0B3B66] disabled:opacity-50"
-              >
+              <button type="submit" disabled={saving} className="btn btn-solid">
                 保存产品
               </button>
             </div>
           </form>
-        </div>
+        </Drawer>
       )}
     </div>
   );
