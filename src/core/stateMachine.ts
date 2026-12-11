@@ -89,7 +89,7 @@ function resolveGradeOwner(
 
 /**
  * 确定性本地中文信息抽取器（既支撑零联网的离线演示兜底，也可在调用 LLM 前做零延迟预抽取与校验）
- * @param knownDiseases 当前规则库的病名（见 collectRuleDiseaseNames），缺省时只认内置疾病与同义词
+ * @param knownDiseases 当前规则库的病名（见 collectRuleDiseaseNames），缺省时只认初始规则库与同义词
  */
 export function extractFactsFromUserText(
   text: string,
@@ -242,8 +242,8 @@ export function extractFactsFromUserText(
     patch.hasMedicalHistory = false;
   }
 
-  // 11) 疾病识别（13 种精细疾病 + 高频疾病 + 同义词表 + 当前规则库病名）
-  const mentioned = detectDiseases(trimmed, knownDiseases);
+  // 11) 疾病识别（规则库病名 + 同义说法 + 未收录的病名）
+  const mentioned = detectDiseases(trimmed, knownDiseases, currentFacts.diseases);
   if (mentioned.length > 0) {
     patch.hasMedicalHistory = true;
   }

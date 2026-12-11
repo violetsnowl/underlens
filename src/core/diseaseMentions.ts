@@ -1,63 +1,37 @@
+import {
+  COMMON_DISEASES,
+  DESCRIPTIVE_PREFIX,
+  LIFESTYLE_TERMS,
+  NARRATIVE_BEFORE,
+  NON_DISEASE_AFTER,
+  NON_DISEASE_CONTEXTS,
+  SPOKEN_ALIASES,
+  UNLISTED_STANDALONE_PATTERN,
+  UNLISTED_TAIL_PATTERN,
+  VAGUE_TERM,
+} from './diseaseVocabulary';
 import { normalizeDiseaseName } from './normalizer';
-import { DISEASE_SYNONYMS, SEED_DISEASE_TREES } from './seedData';
+import { DISEASE_SYNONYMS, getSeedRules, SEED_DISEASE_TREES } from './seedData';
 import type { RuleRecord } from './types';
 
 /**
  * 从客户原话中识别疾病名（离线兜底与远端模型的本地底盘共用）。
  *
+ * 先按词表识别规则库病名与同义说法，再按词尾找出规则库未收录的病名。后者按原话登记，
+ * 引擎没有对应规则时会转人工，避免被当作无疾病。
+ *
  * 取舍原则：漏记会让系统误判为标准体，误记则会显示在确认卡上、客户可以删除，
  * 因此只有明确的否认才不记录，含义不明时一律记录。
  */
 
-/** 规则库之外也须始终识别的高频疾病 */
-const COMMON_DISEASES = [
-  '高血压',
-  '糖尿病',
-  '甲状腺结节',
-  '脂肪肝',
-  '乙肝',
-  '哮喘',
-  '高血脂',
-  '高尿酸血症',
-  '慢性胃炎',
-  '下肢静脉曲张',
-  '食道静脉曲张',
-  '肺结节',
-  '癌症史',
-  '乳腺结节',
-  '抑郁症',
-];
-
-/** 生活习惯：规则表 R676–678 误填在疾病列，只能进入是否吸烟 / 是否饮酒槽位 */
-const LIFESTYLE_TERMS = ['吸烟', '抽烟', '饮酒', '喝酒'];
-const LIFESTYLE_PATTERN = /^(?:吸烟|抽烟|饮酒|喝酒)史?$/;
-
-/** 字面只差一两个字、却会被拆成另一种疾病的说法 */
-const CONFUSABLE_ALIASES: Record<string, string> = {
-  不完全性左束支传导阻滞: '不完全左束支传导阻滞',
-  妊娠糖尿病: '妊娠期糖尿病',
-  妊娠高血压: '妊娠期高血压',
-};
-
-/** 包含病名字样、但与疾病无关的上下文（多为两个词首尾相接拼出的两字病名） */
-const NON_DISEASE_CONTEXTS = [
-  /(?:[甲乙丙丁戊]肝|肺炎(?:链?球菌)?(?:多糖|结合)?)疫苗/g,
-  /[喘吸呼叹憋透换通]气胸[闷痛片]/g, // 喘气 + 胸闷
-  /远视[力频角野]/g, // 远视力 1.0
-  /流产[品业]/g, // 物流 + 产品
-  /空腹水/g, // 空腹 + 水平
-  /[消丧遗]失明[显细确]/g, // 消失 + 明显
-  /血便常规|便血常规/g, // 血、便常规
-  /蛋白尿[酸素]/g, // 蛋白、尿酸
-  /神经症状/g,
-];
+const LIFESTYLE_PATTERN = new RegExp(`^(?:${LIFESTYLE_TERMS.join('|')})史?$`);
 
 /** 并列病名之间的连接：“高血压、糖尿病史”“高血压和糖尿病”；逗号与空格不算并列 */
 const LIST_JOINER = /^(?:病史|病|史|症)?(?:\s*(?:[、/／]|以及|或者|[和与及或跟])\s*)?$/;
 
 /** 紧邻病名之前的否认：“没有 / 无 / 从没得过 / 未见明显 / 否认”；“有没有”“是不是”属于疑问，不算否认 */
 const DENIED_BEFORE =
-  /(?:(?<!有)(?:没有|没|无)|(?<!是)不是|未|否认)(?:有过?|得过?|患过?|患有|查出|检出|发现|出现过?|见|过|任何|明显的?|什么|既往|合并|伴有?)*$/;
+  /(?:(?<!有)(?:没有|没|无)|(?<!是)不是|未|否认)(?:有过?|得过?|患过?|生过|做过?|装过?|患有|查出|检出|发现|出现过?|见|过|任何|明显的?|什么|啥|其他|别的|既往|家族|合并|伴有?)*$/;
 
 /** “除了气胸都没有”中的气胸是承认 */
 const EXCEPTED_BEFORE = /除了?(?:有|得过|患过|患有)?$/;
@@ -73,20 +47,26 @@ const DENIED_AFTER =
 const ALL_DENIED_AFTER =
   /^(?:病史|病|史|症)?(?:也?都|均|全)(?:没有|没得过|无)(?=$|[，,。；;、！!？?])/;
 
+/** 家族史不是本人患病：“癌症家族史”“家族有糖尿病史” */
+const FAMILY_AFTER = /^的?家族(?:病|遗传)?史/;
+const FAMILY_BEFORE = /家族(?:里|中|内)?(?:有人)?(?:有|得过|患有|患过)?$/;
+
 interface DiseaseMention {
   start: number;
   end: number;
-  /** 标准病名；null 表示生活习惯，只参与并列关系判断，不输出 */
-  name: string | null;
+  /** 登记的病名；生活习惯与“重大疾病”等泛指为空数组，只参与并列关系判断，不输出 */
+  names: string[];
+  /** 规则库未收录、按词尾识别出的病名 */
+  unlisted?: boolean;
 }
 
 /**
- * 汇总当前启用规则中「疾病」条件用到的病名，含后台新建与 Excel / JSON 导入的规则
+ * 汇总规则中「疾病」条件用到的病名，含后台新建与 Excel / JSON 导入的规则。
+ * 停用的规则也计入：规则不再生效，但客户说出该病时仍须识别并转人工
  */
 export function collectRuleDiseaseNames(rules: RuleRecord[]): string[] {
   const names = new Set<string>();
   for (const rule of rules) {
-    if (!rule.enabled) continue;
     for (const clause of [...rule.andClauses, ...rule.orClauses]) {
       if (clause.field !== '疾病') continue;
       const name = normalizeDiseaseName(String(clause.value));
@@ -96,23 +76,26 @@ export function collectRuleDiseaseNames(rules: RuleRecord[]): string[] {
   return Array.from(names);
 }
 
-/** 说法 -> 标准病名（生活习惯为 null），长词在前 */
-function buildCandidates(knownDiseases: string[]): Array<[string, string | null]> {
-  const candidates = new Map<string, string | null>();
+/** 初始规则库的病名始终可识别，规则被删除或整库替换后也不会漏记 */
+const SEED_RULE_DISEASES = collectRuleDiseaseNames(getSeedRules());
+
+/** 说法 -> 登记的病名（生活习惯为空数组） */
+function buildCandidates(knownDiseases: string[]): Map<string, string[]> {
+  const candidates = new Map<string, string[]>(Object.entries(SPOKEN_ALIASES));
   for (const term of [
     ...SEED_DISEASE_TREES.map((d) => d.name),
     ...Object.keys(DISEASE_SYNONYMS),
     ...COMMON_DISEASES,
+    ...SEED_RULE_DISEASES,
     ...knownDiseases,
   ]) {
     const name = normalizeDiseaseName(term);
     if (term.length >= 2 && !LIFESTYLE_PATTERN.test(term) && !LIFESTYLE_PATTERN.test(name)) {
-      candidates.set(term, name);
+      candidates.set(term, [name]);
     }
   }
-  for (const [term, name] of Object.entries(CONFUSABLE_ALIASES)) candidates.set(term, name);
-  for (const term of LIFESTYLE_TERMS) candidates.set(term, null);
-  return Array.from(candidates).sort((a, b) => b[0].length - a[0].length);
+  for (const term of LIFESTYLE_TERMS) candidates.set(term, []);
+  return candidates;
 }
 
 /** 忽略西文大小写，并允许中英文之间有空格（“IgA 肾病”“1 型糖尿病”） */
@@ -123,26 +106,70 @@ function toPattern(term: string): RegExp {
   return new RegExp(source, 'gi');
 }
 
-/** 长词优先并占位：已归入长病名的文字，不再拆出其中的短病名 */
-function findMentions(text: string, knownDiseases: string[]): DiseaseMention[] {
-  const mentions: DiseaseMention[] = [];
-  for (const [term, name] of buildCandidates(knownDiseases)) {
+function overlaps(a: DiseaseMention, start: number, end: number): boolean {
+  return start < a.end && a.start < end;
+}
+
+/** 长词优先并占位：已归入长病名的文字，不再拆出其中的短病名；等长时取靠前的 */
+function findListedMentions(text: string, knownDiseases: string[]): DiseaseMention[] {
+  const hits: DiseaseMention[] = [];
+  for (const [term, names] of buildCandidates(knownDiseases)) {
     for (const m of text.matchAll(toPattern(term))) {
       const start = m.index;
       const end = start + m[0].length;
-      if (mentions.some((other) => start < other.end && other.start < end)) continue;
+      if (NON_DISEASE_AFTER.test(text.slice(end))) continue;
       // “非酒精性脂肪肝”“不完全性…”与去掉首字后的病名含义相反；其他“不”字多属上一个词，如“血压不高血脂高”
       if (start > 0 && /^(?:非|不完全)/.test(text.slice(start - 1))) continue;
-      mentions.push({ start, end, name });
+      hits.push({ start, end, names });
     }
   }
-  return mentions.sort((a, b) => a.start - b.start);
+  hits.sort((a, b) => b.end - b.start - (a.end - a.start) || a.start - b.start);
+
+  const mentions: DiseaseMention[] = [];
+  for (const hit of hits) {
+    if (!mentions.some((other) => overlaps(other, hit.start, hit.end))) mentions.push(hit);
+  }
+  return mentions;
 }
 
-/** 把并列说出的病名归为一组，否认作用于整组 */
+/** 在词表未覆盖的文字里，按“溃疡、炎、病”等词尾找出未收录的病名，并去掉前面的叙述成分 */
+function findUnlistedMentions(text: string, listed: DiseaseMention[]): DiseaseMention[] {
+  const mentions: DiseaseMention[] = [];
+  for (const m of text.matchAll(UNLISTED_TAIL_PATTERN)) {
+    const tail = m[0];
+    const tailStart = m.index;
+    const end = tailStart + tail.length;
+    const taken = [...listed, ...mentions];
+    if (taken.some((other) => overlaps(other, tailStart, end))) continue;
+    if (NON_DISEASE_AFTER.test(text.slice(end))) continue;
+
+    const floor = Math.max(0, tailStart - 10, ...taken.map((o) => o.end).filter((e) => e <= tailStart));
+    const preceding = /(?:HPV|HP|EB)?[\u4e00-\u9fff]*$/i.exec(text.slice(floor, tailStart))?.[0] ?? '';
+    const modifier = preceding.replace(NARRATIVE_BEFORE, '');
+    const start = tailStart - modifier.length;
+    const word = modifier + tail;
+    if (VAGUE_TERM.test(word)) {
+      if (word.endsWith('病')) mentions.push({ start, end, names: [] });
+      continue;
+    }
+
+    // 紧接在上一个病名之后：“腰椎间盘突出|症”“骨髓增生|异常综合征”合为一个，“痛风|性关节炎”补全病名
+    const previous = taken.find((o) => o.end === start && o.names.length > 0);
+    if (previous?.unlisted) {
+      previous.end = end;
+      previous.names = [text.slice(previous.start, end)];
+    } else if (modifier || UNLISTED_STANDALONE_PATTERN.test(tail)) {
+      const name = previous && modifier.startsWith('性') ? text.slice(previous.start, end) : word;
+      mentions.push({ start, end, names: [name], unlisted: true });
+    }
+  }
+  return mentions;
+}
+
+/** 把并列说出的病名归为一组，否认与家族史作用于整组 */
 function groupMentions(text: string, mentions: DiseaseMention[]): DiseaseMention[][] {
   const groups: DiseaseMention[][] = [];
-  for (const mention of mentions) {
+  for (const mention of [...mentions].sort((a, b) => a.start - b.start)) {
     const group = groups.at(-1);
     const previous = group?.at(-1);
     if (group && previous && LIST_JOINER.test(text.slice(previous.end, mention.start))) {
@@ -154,29 +181,51 @@ function groupMentions(text: string, mentions: DiseaseMention[]): DiseaseMention
   return groups;
 }
 
+/** 去掉被否认的病名；家族史改记为“X家族史” */
+function selectAdmitted(text: string, mentions: DiseaseMention[]): DiseaseMention[] {
+  return groupMentions(text, mentions).flatMap((group) => {
+    const before = text.slice(0, group[0].start);
+    const after = text.slice(group[group.length - 1].end);
+    const excepted = EXCEPTED_BEFORE.test(before);
+
+    if (DENIED_BEFORE.test(before) && !PRESENCE_IMPLIED_AFTER.test(after)) return [];
+    if (!excepted && ALL_DENIED_AFTER.test(after)) return [];
+    const admitted = !excepted && DENIED_AFTER.test(after) ? group.slice(0, -1) : group;
+
+    if (!FAMILY_BEFORE.test(before) && !FAMILY_AFTER.test(after)) return admitted;
+    return admitted
+      .filter((m) => m.names.length > 0)
+      .map(({ start, end }) => ({
+        start,
+        end,
+        names: [`${text.slice(start, end).replace(/史$/, '')}家族史`],
+      }));
+  });
+}
+
 /**
- * 识别客户承认患有的疾病，返回去重后的标准病名
+ * 识别客户承认患有的疾病，返回去重后的病名
+ * @param knownDiseases 当前规则库的病名，见 collectRuleDiseaseNames
+ * @param recordedDiseases 会话中已登记的疾病，用于判断“结节最大径 6mm”是否在描述同一处异常
  */
-export function detectDiseases(rawText: string, knownDiseases: string[] = []): string[] {
+export function detectDiseases(
+  rawText: string,
+  knownDiseases: string[] = [],
+  recordedDiseases: string[] = []
+): string[] {
   // 用等长占位符替换无关上下文，保持位置不变
   const text = NON_DISEASE_CONTEXTS.reduce(
     (acc, pattern) => acc.replace(pattern, (hit) => '\u0000'.repeat(hit.length)),
     rawText
   );
+  const listed = findListedMentions(text, knownDiseases);
+  const admitted = selectAdmitted(text, [...listed, ...findUnlistedMentions(text, listed)]);
 
-  const detected = new Set<string>();
-  for (const group of groupMentions(text, findMentions(text, knownDiseases))) {
-    const before = text.slice(0, group[0].start);
-    const after = text.slice(group[group.length - 1].end);
-    const excepted = EXCEPTED_BEFORE.test(before);
-
-    if (DENIED_BEFORE.test(before) && !PRESENCE_IMPLIED_AFTER.test(after)) continue;
-    if (!excepted && ALL_DENIED_AFTER.test(after)) continue;
-    const lastDenied = !excepted && DENIED_AFTER.test(after);
-
-    group.forEach(({ name }, i) => {
-      if (name && !(lastDenied && i === group.length - 1)) detected.add(name);
-    });
+  const detected = new Set(admitted.filter((m) => !m.unlisted).flatMap((m) => m.names));
+  const described = [...recordedDiseases, ...detected];
+  for (const word of admitted.filter((m) => m.unlisted).flatMap((m) => m.names)) {
+    const core = word.replace(DESCRIPTIVE_PREFIX, '');
+    if (!described.some((name) => name.includes(core))) detected.add(word);
   }
   return Array.from(detected);
 }

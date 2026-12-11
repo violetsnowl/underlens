@@ -160,7 +160,7 @@ export async function extractSlotsWithProvider(params: {
   userText: string;
   currentFacts: CustomerFacts;
   productName: string;
-  /** 当前规则库，本地抽取据此识别疾病；必填，漏传会使大部分疾病被当作无疾病 */
+  /** 当前规则库，本地抽取据此识别疾病；必填，漏传会认不出后台新增的疾病 */
   rules: RuleRecord[];
 }): Promise<LlmSlotExtractionResult> {
   const { profile, offlineFallbackEnabled, userText, currentFacts, productName, rules } = params;
