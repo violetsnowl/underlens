@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { collectRuleDiseaseNames } from '@/core/diseaseMentions';
 import {
   buildLocalReadNotice,
   buildOfficialExamFacts,
@@ -6,7 +7,7 @@ import {
   isOfficialExamReport,
 } from '@/core/examReport';
 import { extractFactsFromUserText } from '@/core/stateMachine';
-import type { AiProviderProfile, CustomerFacts } from '@/core/types';
+import type { AiProviderProfile, CustomerFacts, RuleRecord } from '@/core/types';
 import { isTauriRuntime } from './repository';
 
 export interface AiProxyResult {
@@ -159,10 +160,16 @@ export async function extractSlotsWithProvider(params: {
   userText: string;
   currentFacts: CustomerFacts;
   productName: string;
+  /** 当前规则库，本地抽取据此识别疾病；必填，漏传会使大部分疾病被当作无疾病 */
+  rules: RuleRecord[];
 }): Promise<LlmSlotExtractionResult> {
-  const { profile, offlineFallbackEnabled, userText, currentFacts, productName } = params;
+  const { profile, offlineFallbackEnabled, userText, currentFacts, productName, rules } = params;
   // 先执行本地确定性抽取作为底盘保障
-  const localPatch = extractFactsFromUserText(userText, currentFacts);
+  const localPatch = extractFactsFromUserText(
+    userText,
+    currentFacts,
+    collectRuleDiseaseNames(rules)
+  );
 
   if (!profile || !profile.apiKey.trim() || !profile.chatModel.trim()) {
     return {
