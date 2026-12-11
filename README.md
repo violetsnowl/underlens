@@ -1,7 +1,7 @@
 # 核镜（UnderLens）— 智能预核保工作台
 
 > 《保险运营程序设计与实践》模块 3 · Vibe Coding 实践项目（瑞泰人寿保险有限公司命题）  
-> **当前阶段**：Milestone 1–3 前后台全业务闭环已完成并通过用户实机验收（接手请先看 [docs/PLAN.md](./docs/PLAN.md) 第 1 节）；**Milestone 3.5（全站视觉重构）** 主体已完成并获用户认可，文案与细节待打磨；其后进入 **Milestone 4（真 API Key 联调、`.exe` 打包与正式文档定稿）**。
+> **当前阶段**：Milestone 1–3 前后台全业务闭环已完成并通过用户实机验收（接手请先看 [docs/PLAN.md](./docs/PLAN.md) 第 1 节）；**Milestone 3.5（全站视觉重构）** 已完成并获用户认可，仅剩部分文案与细节待打磨；其后进入 **Milestone 4（真 API Key 联调、`.exe` 打包与正式文档定稿）**。
 
 ---
 
@@ -60,4 +60,4 @@ npm run tauri:build
 
 > **环境与安全提醒**：
 > - `package.json` 的 `"tauri"` 脚本默认指向本机补丁版 Tauri CLI（`E:/devtools/tauri-cli-src/tauri-cli-2.12.1/target/release/cargo-tauri.exe`），用于规避 Windows 非开发者模式下的符号链接限制；在其他电脑开发时改为 `tauri` 即可。
-> - 大模型 API Key 通过软件右上角「AI 模型接入与多网关切换中心」配置，仅保存在本机 SQLite（`%LOCALAPPDATA%\com.cufe.underlens\underlens.db`），严禁写入源码或提交至 Git 仓库。未配置 Key 时默认启用「离线演示兜底模式」。
+> - 大模型 API Key 通过软件顶栏的模型接入入口配置（未接入时显示「离线演示中，接入模型」），仅保存在本机 SQLite（`%LOCALAPPDATA%\com.cufe.underlens\underlens.db`），严禁写入源码或提交至 Git 仓库。未配置 Key 时默认启用「离线演示兜底模式」。
