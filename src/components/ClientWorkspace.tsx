@@ -219,6 +219,7 @@ export function ClientWorkspace({
           userText: cleanText,
           currentFacts: facts,
           productName: selectedProduct.name,
+          rules,
         });
         nextFacts = mergeCustomerFacts(facts, extracted.factsPatch);
         setProviderNotice(

@@ -1,3 +1,4 @@
+import { detectDiseases } from './diseaseMentions';
 import { extractReferencedFields } from './dsl';
 import { getFactValueForField, resolveDiseaseTreeOutcome } from './engine';
 import {
@@ -5,7 +6,7 @@ import {
   normalizeCustomerFacts,
   normalizeDiseaseName,
 } from './normalizer';
-import { DISEASE_SYNONYMS, SEED_DISEASE_TREES } from './seedData';
+import { SEED_DISEASE_TREES } from './seedData';
 import type {
   CustomerFacts,
   DialogMachineState,
@@ -88,6 +89,7 @@ function resolveGradeOwner(
 
 /**
  * 确定性本地中文信息抽取器（既支撑零联网的离线演示兜底，也可在调用 LLM 前做零延迟预抽取与校验）
+ * @param knownDiseases 当前规则库的病名（见 collectRuleDiseaseNames），缺省时只认初始规则库与同义词
  */
 export function extractFactsFromUserText(
   text: string,
@@ -240,45 +242,12 @@ export function extractFactsFromUserText(
     patch.hasMedicalHistory = false;
   }
 
-  // 11) 疾病关键词匹配（覆盖 13 种精细疾病 + 高频疾病 + 同义词表 + 规则库疾病全集）
-  const candidatePool = new Set<string>([
-    ...SEED_DISEASE_TREES.map((d) => d.name),
-    ...Object.keys(DISEASE_SYNONYMS),
-    '高血压',
-    '糖尿病',
-    '甲状腺结节',
-    '脂肪肝',
-    '乙肝',
-    '哮喘',
-    '高血脂',
-    '高尿酸血症',
-    '慢性胃炎',
-    '下肢静脉曲张',
-    '食道静脉曲张',
-    '肺结节',
-    '癌症史',
-    '乳腺结节',
-    '抑郁症',
-    ...(knownDiseases || []),
-  ]);
-
-  // 长词优先，避免“甲状腺结节”被“结节”误截
-  const sortedCandidates = Array.from(candidatePool)
-    .filter((k) => k.length >= 2 && !['饮酒', '吸烟', '怀孕', '妊娠'].includes(k))
-    .sort((a, b) => b.length - a.length);
-
-  const detectedDiseases = new Set<string>(currentFacts.diseases || []);
-  for (const cand of sortedCandidates) {
-    if (!trimmed.includes(cand)) continue;
-    // 排除明确否定前缀：“无高血压 / 没有糖尿病 / 没得过脂肪肝”
-    const negPattern = new RegExp(`(?:无|没有|未患|否认|没得过|不是)${cand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
-    if (negPattern.test(trimmed)) continue;
-    const norm = normalizeDiseaseName(cand);
-    if (norm) {
-      detectedDiseases.add(norm);
-      patch.hasMedicalHistory = true;
-    }
+  // 11) 疾病识别（规则库病名 + 同义说法 + 未收录的病名）
+  const mentioned = detectDiseases(trimmed, knownDiseases, currentFacts.diseases);
+  if (mentioned.length > 0) {
+    patch.hasMedicalHistory = true;
   }
+  const detectedDiseases = new Set<string>([...(currentFacts.diseases || []), ...mentioned]);
   if (detectedDiseases.size > (currentFacts.diseases?.length || 0)) {
     patch.diseases = Array.from(detectedDiseases);
   }

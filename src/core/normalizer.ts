@@ -47,7 +47,7 @@ const OCCUPATION_KEYWORDS: Array<{ level: number; keywords: string[] }> = [
 ];
 
 /**
- * 归一化疾病名称：去前缀、去空格、查 106 条同义词词典
+ * 归一化疾病名称：去前缀、去空格、查同义词词典
  */
 export function normalizeDiseaseName(raw: string): string {
   let cleaned = raw.trim();
