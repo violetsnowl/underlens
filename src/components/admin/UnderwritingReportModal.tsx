@@ -38,6 +38,18 @@ export function UnderwritingReportModal({
 
   if (!open) return null;
 
+  // 没有命中规则不等于标准体：规则库未收录的异常会直接转人工
+  const noRuleRow =
+    record.autoConclusion === '转人工'
+      ? {
+          name: '转人工（规则库未收录）',
+          description: `存在规则库未收录的临床异常（${record.unmatchedAnomalies.join('、')}），需由核保员判断。`,
+        }
+      : {
+          name: '标准体承保（未命中限制规则）',
+          description: '当前采集的核保要素未触发任何加费、除外、延期或拒保限制规则。',
+        };
+
   const handleDownloadStandaloneHtml = () => {
     const ruleRowsHtml =
       record.matchedRules.length > 0
@@ -47,7 +59,7 @@ export function UnderwritingReportModal({
                 `<tr><td>${escapeHtml(r.ruleCode)}</td><td>${escapeHtml(r.ruleName)}</td><td>${escapeHtml(r.description)}</td><td>${escapeHtml(r.hitFacts.join('，') || '-')}</td></tr>`
             )
             .join('')
-        : `<tr><td>-</td><td>标准体承保（未命中限制规则）</td><td>当前采集核保要素未触发加费、除外、延期或拒保限制规则。</td><td>-</td></tr>`;
+        : `<tr><td>-</td><td>${noRuleRow.name}</td><td>${escapeHtml(noRuleRow.description)}</td><td>-</td></tr>`;
 
     const signoffHtml =
       includeManualSignoff && record.reviewStatus !== '待复核'
@@ -242,9 +254,9 @@ export function UnderwritingReportModal({
             {record.matchedRules.length === 0 ? (
               <tr>
                 <td className="border border-slate-400 px-2.5 py-2 text-center">-</td>
-                <td className="border border-slate-400 px-2.5 py-2">标准体承保（未命中限制规则）</td>
+                <td className="border border-slate-400 px-2.5 py-2">{noRuleRow.name}</td>
                 <td className="border border-slate-400 px-2.5 py-2">
-                  当前采集的核保要素未触发任何加费、除外、延期或拒保限制规则。
+                  {noRuleRow.description}
                 </td>
                 <td className="border border-slate-400 px-2.5 py-2 text-center">-</td>
               </tr>

@@ -284,3 +284,11 @@
 - **误记防护**：“很少生病”“什么病不能保”“重大疾病保险”“肿瘤科医生”“宫颈癌筛查”等说法不登记；已登记甲状腺结节后再说“结节最大径6mm”，不会另记一项。
 - **代码**：识别逻辑在 [src/core/diseaseMentions.ts](../src/core/diseaseMentions.ts)，词表拆到 [src/core/diseaseVocabulary.ts](../src/core/diseaseVocabulary.ts)。
 - **验证证据**：新增 9 项回归测试，其中 7 项在修复前失败，另 2 项用于防止误记；`npm test` 58 / 58 通过，`npm run typecheck` 与 `npm run build` 0 error。另用近 200 个规则库内外的病名逐一试说，只剩近视、失眠、痛经等 8 种未识别。在浏览器中核对了胃溃疡（转人工）、肺癌（拒保）与剧本 B（结论不变）。桌面端尚未实机查看。
+
+---
+
+## [2026-12-10] 修正转人工案件被写成标准体的文案
+
+- **问题**：规则库没有收录的病名会转人工且不命中任何规则，但结论页仍写“满足该产品的标准体承保条件”，核保报告的规则详情也印“标准体承保（未命中限制规则）”，与结论矛盾。这些文案原来就有，离线识别修复后更容易出现。
+- **修复**：[src/components/DecisionResultPanel.tsx](../src/components/DecisionResultPanel.tsx) 在建议转人工时改为说明没有能直接套用的规则、需核保员判断；[src/components/admin/UnderwritingReportModal.tsx](../src/components/admin/UnderwritingReportModal.tsx) 的预览与 HTML 归档改印“转人工（规则库未收录）”并列出具体异常。报告的字段与版式不变，引擎结论不变。
+- **验证证据**：离线识别修复并入 `feat/ui-redesign` 后，`npm test` 58 / 58、`cargo test --lib` 1 / 1 通过，`npm run typecheck`、`npm run build`、`cargo check` 0 error；对合并后的生产构建重跑 57 项端到端走查全部通过，并核对了气胸（延期承保）、肺癌（拒保）、胃溃疡（转人工）与无疾病（标准体承保）。桌面端窗口尚未实机查看。

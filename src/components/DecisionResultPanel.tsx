@@ -103,6 +103,8 @@ export function DecisionResultPanel({
                 {leadRule.ruleName}
                 {decision.matchedRules.length > 1 && `等 ${decision.matchedRules.length} 条规则`}
               </button>
+            ) : decision.transferToHuman ? (
+              '没有能直接套用的规则'
             ) : (
               '没有触发任何限制规则'
             )}
@@ -164,7 +166,9 @@ export function DecisionResultPanel({
           <div>
             {decision.matchedRules.length === 0 ? (
               <p className="max-w-[34em] text-sub leading-[1.85]">
-                没有触发任何加费、除外、延期或拒保规则，当前核心指标满足该产品的标准体承保条件。
+                {decision.transferToHuman
+                  ? '规则库里没有能直接套用的规则，还不能认定符合标准体条件，需要核保员来判断。'
+                  : '没有触发任何加费、除外、延期或拒保规则，当前核心指标满足该产品的标准体承保条件。'}
               </p>
             ) : (
               <ul>
