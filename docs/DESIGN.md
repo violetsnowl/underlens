@@ -457,7 +457,7 @@ flowchart LR
 - **真 API Key 桌面端实机联调（2026-12-14，关闭离线兜底）**：接入真实 OpenAI 兼容网关（`deepseek/deepseek-v4.1-flash`），完成 `/models` 拉取（115 个模型）、连通性测试、真实上传官方 `体检报告.pdf`（精准命中 `UW-CC-007 +15%` 与 `UW-CC-010 除外脂肪肝及其并发症`，未收录异常仅留 `胰腺回声增强` 与 `QRS 时限增宽`）、高血压二级 + TI-RADS 4a + 烟酒隔离抽槽及意外险怀孕（精准命中 `UW-CC-024 除外妊娠期并发症` 且不误转人工）全部实机通过。
 - **多分辨率与打印走查**：Chrome 下完成 57 项端到端走查及 `1024×700 / 1380×880 / 1920×1080 / 2560×1370` 四档分辨率截图复测，控制台 0 error / 0 pageerror，后台顶栏对齐误差 ≤ 0.02px，1024px 规则库 0 溢出，咨询单完整分页、17+4 核保报告单页无空白尾页。
 - **千问实机回归（2026-12-14，v1.1）**：浏览器版接入阿里云百炼（文字 `qwen3.8-flash`、看报告 `qwen3.8-max`、语音 `qwen3-asr-flash`），重跑上述三个核心场景，结论与 DeepSeek 实测完全一致；语音输入用电脑合成的语音测试，约 1.5 秒出字、口语信息全部抽准（未用真人麦克风测试）。详见 §8.7。
-- **打包构建验证**：通过 `npm run typecheck`、`npm run build`、`cargo check` 与 `npm run tauri:build` 全量构建；已依次产出 `v0.1.0`（8.67 MiB）、`v1.2.0`（8.71 MiB）及当前 `v1.3.0` Windows NSIS 独立安装包 `src-tauri/target/release/bundle/nsis/UnderLens_1.3.0_x64-setup.exe`（8.77 MiB，含内嵌静态 SQLite、离线字体与 PDF 解析 Worker，零外部依赖）。Android `.apk` 打包当前暂待（已保留 Tauri 2 `mobile_entry_point` 入口宏供后续按需拓展）。
+- **打包构建验证**：通过 `npm run typecheck`、`npm run build`、`cargo check` 与 `npm run tauri:build` 全量构建；已依次产出 `v0.1.0`（8.67 MiB）、`v1.2.0`（8.71 MiB）及当前 `v1.3.0` Windows NSIS 独立安装包 `src-tauri/target/release/bundle/nsis/UnderLens_1.3.0_x64-setup.exe`（8.77 MiB，含内嵌静态 SQLite、离线字体与 PDF 解析 Worker，零外部依赖）并随 `v1.3.0` Tag 发布至 GitHub Release。Android `.apk` 打包当前暂待（已保留 Tauri 2 `mobile_entry_point` 入口宏供后续按需拓展）。
 
 ---
 
