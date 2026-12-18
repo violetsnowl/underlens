@@ -7,12 +7,17 @@ import {
   reconcileImportedRules,
 } from '@/core/excelCodec';
 import { exportRulesToJsonPack, parseRulesFromJsonText } from '@/core/jsonRuleCodec';
+import { formatLocalDateTime } from '@/core/localTime';
+import { missingProjectRules, PROJECT_EXTRA_RULES } from '@/core/projectSeed';
 import type { RuleChangeEntry } from '@/core/ruleChangeLog';
-import type { RuleRecord } from '@/core/types';
+import { describeImpact, previewRuleImpact } from '@/core/ruleImpact';
+import { getSeedRules } from '@/core/seedData';
+import type { DiseaseTreeRecord, RuleRecord, UnderwritingCaseRecord } from '@/core/types';
 import { RuleChangeLogDrawer } from './RuleChangeLogDrawer';
 import { ConclusionBadge } from '../ConclusionBadge';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { SelectMenu } from '../ui/SelectMenu';
+import { saveFile } from '../ui/useSaveFile';
 import { RuleEditorModal } from './RuleEditorModal';
 
 /** 从概览跳进来时预先带上的筛选条件 */
@@ -25,8 +30,12 @@ export interface RuleLibrarySeed {
 interface RuleLibraryViewProps {
   rules: RuleRecord[];
   seed?: RuleLibrarySeed;
-  onSaveRule: (rule: RuleRecord) => Promise<void>;
-  onToggleRule: (ruleCode: string, enabled: boolean) => Promise<void>;
+  /** 台账与追问树，用来试算改规则的影响 */
+  cases: UnderwritingCaseRecord[];
+  diseaseTrees: DiseaseTreeRecord[];
+  /** 返回一句话：谁的结论会变 */
+  onSaveRule: (rule: RuleRecord) => Promise<string>;
+  onToggleRule: (ruleCode: string, enabled: boolean) => Promise<string>;
   onDeleteRule: (ruleCode: string) => Promise<void>;
   onImportMerge: (rules: RuleRecord[]) => Promise<void>;
   onReplaceAll: (rules: RuleRecord[]) => Promise<void>;
@@ -35,10 +44,13 @@ interface RuleLibraryViewProps {
 }
 
 const PAGE_SIZE = 20;
+const INITIAL_RULES = `老师的 ${getSeedRules().length} 条规则和 ${PROJECT_EXTRA_RULES.length} 条项目组规则`;
 
 export function RuleLibraryView({
   rules,
   seed = {},
+  cases,
+  diseaseTrees,
   onSaveRule,
   onToggleRule,
   onDeleteRule,
@@ -59,12 +71,28 @@ export function RuleLibraryView({
   const [editorIsNew, setEditorIsNew] = useState(false);
 
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
-  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string; undo?: { rule: RuleRecord; enabled: boolean } } | null>(null);
   const [pendingConfirm, setPendingConfirm] = useState<
     | { kind: 'reset' }
     | { kind: 'delete'; rule: RuleRecord }
     | null
   >(null);
+
+  const handleToggle = async (rule: RuleRecord, enabled: boolean) => {
+    const impact = await onToggleRule(rule.ruleCode, enabled);
+    setFeedback({
+      ok: true,
+      text: `规则 ${rule.ruleCode} 已${enabled ? '启用' : '停用'}。${impact}。`,
+      undo: { rule, enabled: !enabled },
+    });
+  };
+  const deleteImpact = useMemo(
+    () =>
+      pendingConfirm?.kind === 'delete'
+        ? describeImpact(previewRuleImpact({ before: pendingConfirm.rule, rules, cases, diseaseTrees }))
+        : '',
+    [pendingConfirm, rules, cases, diseaseTrees]
+  );
 
   const excelInputRef = useRef<HTMLInputElement | null>(null);
   const jsonInputRef = useRef<HTMLInputElement | null>(null);
@@ -98,6 +126,14 @@ export function RuleLibraryView({
   const safePage = Math.min(page, totalPages);
   const pageRows = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
+  const missingExtra = useMemo(() => missingProjectRules(rules), [rules]);
+  const handleRestoreExtra = async () => {
+    setIoOpen(false);
+    const count = missingExtra.length;
+    await onImportMerge(missingExtra);
+    setFeedback({ ok: true, text: `已补回 ${count} 条项目组补充规则。` });
+  };
+
   const handleCreateRule = () => {
     setEditorIsNew(true);
     setEditorRule({
@@ -123,27 +159,17 @@ export function RuleLibraryView({
 
   const handleExportExcel = () => {
     const bytes = exportRulesToExcelBytes(filtered);
-    const blob = new Blob([new Uint8Array(bytes)], {
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `underlens_rules_${new Date().toISOString().slice(0, 10)}.xlsx`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFile(
+      new Uint8Array(bytes),
+      `underlens_rules_${formatLocalDateTime().slice(0, 10)}.xlsx`,
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
     setFeedback({ ok: true, text: `已按标准 10 列模板导出 ${filtered.length} 条规则 Excel。` });
   };
 
   const handleExportJson = () => {
     const text = exportRulesToJsonPack(rules);
-    const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `underlens_rule_pack_${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFile(text, `underlens_rule_pack_${formatLocalDateTime().slice(0, 10)}.json`, 'application/json;charset=utf-8');
     setFeedback({ ok: true, text: `已导出全量 ${rules.length} 条结构化 JSON 规则包。` });
   };
 
@@ -334,8 +360,13 @@ export function RuleLibraryView({
                       setPendingConfirm({ kind: 'reset' });
                     }}
                   >
-                    恢复为初始规则库（693 条）
+                    恢复为初始规则库
                   </button>
+                  {missingExtra.length > 0 && (
+                    <button type="button" className="link mt-2 block text-left" onClick={handleRestoreExtra}>
+                      补回 {missingExtra.length} 条项目组补充规则
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -371,9 +402,16 @@ export function RuleLibraryView({
           <p className="note" data-ok={feedback.ok} role="status">
             {feedback.text}
           </p>
-          <button type="button" onClick={() => setFeedback(null)} className="link">
-            知道了
-          </button>
+          <span className="flex shrink-0 gap-5">
+            {feedback.undo && (
+              <button type="button" onClick={() => void handleToggle(feedback.undo!.rule, feedback.undo!.enabled)} className="link">
+                撤回
+              </button>
+            )}
+            <button type="button" onClick={() => setFeedback(null)} className="link">
+              知道了
+            </button>
+          </span>
         </div>
       )}
 
@@ -554,7 +592,7 @@ export function RuleLibraryView({
                         type="button"
                         role="switch"
                         aria-checked={r.enabled}
-                        onClick={() => onToggleRule(r.ruleCode, !r.enabled)}
+                        onClick={() => void handleToggle(r, !r.enabled)}
                         className="switch"
                       >
                         {r.enabled ? '启用' : '停用'}
@@ -616,12 +654,15 @@ export function RuleLibraryView({
           open={true}
           initialRule={editorRule}
           isNew={editorIsNew}
+          rules={rules}
+          cases={cases}
+          diseaseTrees={diseaseTrees}
           onClose={() => setEditorRule(null)}
           onSave={async (saved) => {
-            await onSaveRule(saved);
+            const impact = await onSaveRule(saved);
             setFeedback({
               ok: true,
-              text: `规则 ${saved.ruleCode}（${saved.ruleName}）已保存并即时生效。`,
+              text: `规则 ${saved.ruleCode}（${saved.ruleName}）已保存并即时生效。${impact}。`,
             });
           }}
         />
@@ -632,9 +673,9 @@ export function RuleLibraryView({
         title={pendingConfirm?.kind === 'reset' ? '恢复初始规则库' : '删除核保规则'}
         description={
           pendingConfirm?.kind === 'reset'
-            ? '确认把规则库恢复为初始状态（677 条清洗规则 + 16 条项目组扩展规则，共 693 条）吗？所有手工修改、新增和导入的规则都会被清除。'
+            ? `确认把规则库恢复为初始状态（${INITIAL_RULES}）吗？所有手工修改、新增和导入的规则都会被清除。`
             : pendingConfirm?.kind === 'delete'
-              ? `确认删除规则 ${pendingConfirm.rule.ruleCode}（${pendingConfirm.rule.ruleName}）吗？删除后会立即影响前台试算。`
+              ? `确认删除规则 ${pendingConfirm.rule.ruleCode}（${pendingConfirm.rule.ruleName}）吗？删除后立即生效。${deleteImpact}。`
               : ''
         }
         confirmText={pendingConfirm?.kind === 'reset' ? '确认恢复' : '确认删除'}
@@ -645,7 +686,7 @@ export function RuleLibraryView({
           setPendingConfirm(null);
           if (action.kind === 'reset') {
             await onResetSeed();
-            setFeedback({ ok: true, text: '已恢复为初始规则库（677 条清洗规则 + 16 条扩展规则）。' });
+            setFeedback({ ok: true, text: `已恢复为初始规则库（${INITIAL_RULES}）。` });
           } else {
             await onDeleteRule(action.rule.ruleCode);
             setFeedback({

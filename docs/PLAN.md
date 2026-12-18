@@ -1,6 +1,6 @@
 # 核镜（UnderLens）— 项目现状快照、工程手册与组员交接指南（PLAN & HANDOFF）
 
-> **最后更新**：2026-12-16  
+> **最后更新**：2026-12-18  
 > **文档性质**：**纯组内工程交接与现状快照文档（不作为提交给老师的课程交付物）**  
 > **适用对象**：接棒参与后续精修、测试、文档润色与答辩准备的小组成员（以及辅助协作的 AI Agent）  
 > **核心工程原则**：AI 仅负责自然语言理解、多模态抽槽与交互引导；核保裁决权 100% 锁定在本地确定性规则引擎与可配置规则库；业务逻辑（`src/core/`、`src/services/`、`src-tauri/`）与表现层（`src/components/`）严格解耦。
@@ -10,7 +10,7 @@
 ## 1. 给接棒组员的一页速览（项目现状快照）
 
 ### 1.1 项目现在做到哪了？
-> 本节是 12 月 14 日交接时的快照，之后的变化见本节末尾的 C（v1.1）与 D（v1.2）：现在是 6 款产品、693 条规则、21 棵追问树、19 套 205 项前端测试 + 6 项 Rust 测试；Windows 新基线安装包 `UnderLens_1.2.0_x64-setup.exe`（8.71 MiB）已重新打包并随 `v1.2.0` Tag 正式发布至 GitHub Release。
+> 本节是 12 月 14 日交接时的快照，之后的变化见本节末尾的 C（v1.1）、D（v1.2）及 [CHANGE_LOG.md](./CHANGE_LOG.md) 的 v1.3.0 记录：现在已合入 `main` 收口为 `v1.3.0`——6 款产品、891 条规则、21 棵追问树、前后端 302 项测试（Vitest 28 套 294 项 + Rust Cargo 8 项）；Windows 安装程序 `UnderLens_1.3.0_x64-setup.exe`（8.77 MiB）已重新打包验证。
 
 截至 **2026-12-14**，本项目的主干开发、视觉体系重做、真 API Key 实机联调、Windows 安装包打包与课程核心文档初版已全部完成并收敛至单分支 `main`（整体进度约 **95%**）：
 
@@ -101,7 +101,7 @@ npm run build
 Set-Location src-tauri; cargo check; cargo test --lib; Set-Location ..
 
 # 5. 打包 Windows 独立安装程序 (.exe)
-#    产出位于 src-tauri/target/release/bundle/nsis/UnderLens_1.2.0_x64-setup.exe
+#    产出位于 src-tauri/target/release/bundle/nsis/UnderLens_1.3.0_x64-setup.exe（8.77 MiB）
 npm run tauri:build
 
 # 6. 重跑规则清洗脚本（只读读取上级目录课程原始 Excel，平时无需运行）
@@ -120,13 +120,16 @@ python scripts/build_fonts.py
 
 ## 3. 代码地图与技术架构速查
 
-详细架构图、完整 8 表 SQLite DDL、27 个 Tauri IPC 命令及算法细节请直接阅读 [DESIGN.md](./DESIGN.md)，这里列出改代码时最常用的定位索引：
+详细架构图、完整 8 表 SQLite DDL、29 个 Tauri IPC 命令及算法细节请直接阅读 [DESIGN.md](./DESIGN.md)，这里列出改代码时最常用的定位索引：
 
 | 你想改什么 | 直接找这些文件 |
 | :--- | :--- |
 | 顶栏双端切换、全局状态、模型入口 | [src/App.tsx](../src/App.tsx) |
 | 客户端三幕流程（选品 → 问询/上传 → 确认卡 → 结论 → 咨询单） | [src/components/ClientWorkspace.tsx](../src/components/ClientWorkspace.tsx)、`src/components/client/`、[FactsConfirmationCard.tsx](../src/components/FactsConfirmationCard.tsx)、[DecisionResultPanel.tsx](../src/components/DecisionResultPanel.tsx)、[ConsultationExportModal.tsx](../src/components/ConsultationExportModal.tsx) |
-| 核保后台五栏（概览 / 规则库 / 产品 / 人工复核与 17+4 报告 / 医学知识库） | `src/components/admin/`（[AdminWorkspace.tsx](../src/components/admin/AdminWorkspace.tsx)、[RuleLibraryView.tsx](../src/components/admin/RuleLibraryView.tsx)、[RuleEditorModal.tsx](../src/components/admin/RuleEditorModal.tsx)、[CaseReviewView.tsx](../src/components/admin/CaseReviewView.tsx)、[UnderwritingReportModal.tsx](../src/components/admin/UnderwritingReportModal.tsx)、[KnowledgeView.tsx](../src/components/admin/KnowledgeView.tsx)） |
+| “我的”页面、助手说话风格、使用前同意 | `src/components/me/`、[persona.ts](../src/core/persona.ts)、[consent.ts](../src/core/consent.ts)、[serviceTexts.ts](../src/core/serviceTexts.ts) |
+| 补资料往来、以后怎样会更好、复查提醒、家人档案 | [caseExchange.ts](../src/core/caseExchange.ts)、[improvement.ts](../src/core/improvement.ts)、[reminders.ts](../src/core/reminders.ts)、[family.ts](../src/core/family.ts) |
+| 改规则先看影响、办理情况看板 | [ruleImpact.ts](../src/core/ruleImpact.ts)、[operations.ts](../src/core/operations.ts) |
+| 核保后台五栏（概览 / 规则库 / 产品 / 人工复核与 17+4 报告 / 医学知识库） | `src/components/admin/`（[AdminWorkspace.tsx](../src/components/admin/AdminWorkspace.tsx)、[RuleLibraryView.tsx](../src/components/admin/RuleLibraryView.tsx)、[RuleEditorModal.tsx](../src/components/admin/RuleEditorModal.tsx)、[CaseReviewView.tsx](../src/components/admin/CaseReviewView.tsx)、[CaseExchangePanel.tsx](../src/components/admin/CaseExchangePanel.tsx)、[UnderwritingReportModal.tsx](../src/components/admin/UnderwritingReportModal.tsx)、[KnowledgeView.tsx](../src/components/admin/KnowledgeView.tsx)） |
 | 独立医学科普页与 A4 讲解单 | `src/components/knowledge/`（[ScienceWorkspace.tsx](../src/components/knowledge/ScienceWorkspace.tsx)、[TopicHandout.tsx](../src/components/knowledge/TopicHandout.tsx)）、[knowledgeBase.ts](../src/core/knowledgeBase.ts) |
 | 模型接入抽屉、纸面浮层、色盲检查图点阵引擎 | [ProviderSwitchDrawer.tsx](../src/components/ProviderSwitchDrawer.tsx)、`src/components/ui/`、`src/components/plate/`、[src/index.css](../src/index.css) |
 | 确定性规则引擎、DSL、条款汇总、17+4 契约 | [engine.ts](../src/core/engine.ts)、[dsl.ts](../src/core/dsl.ts)、[policyTerms.ts](../src/core/policyTerms.ts)、[reportContract.ts](../src/core/reportContract.ts) |
@@ -157,7 +160,7 @@ python scripts/build_fonts.py
 | 3 | **人工改判条款联动校验** | 仅「人工调整」可偏离系统结论并同步修改加费/除外/延期，不适用项清为 `-`；改选「已确认/退回待复核」自动恢复系统原判；系统原判始终显示在报告签注中。 |
 | 4 | **未收录病名一律转人工** | 规则库以外的病名按原话登记并转人工，结论页与 17+4 报告明确标注「转人工（规则库未收录）」，绝不误写成标准体。 |
 | 5 | **32 种部位恶性肿瘤归类拒保** | 除甲癌与单列癌种外，肺癌/胃癌/肝癌/淋巴瘤等归入「除甲癌外的恶性肿瘤」拒保；原位癌与癌前病变转人工；后台新建具体癌种规则时以具体病名为准；本地与远端合并自动去重。 |
-| 6 | **右束支传导阻滞独立转人工** | 将「右束支 / 不完全性右束支 / 完全性右束支传导阻滞」拆出原名走转人工，不再连坐原表「束支传导阻滞（多束支）」拒保。 |
+| 6 | **右束支传导阻滞独立转人工** | 将「右束支 / 不完全性右束支 / 完全性右束支传导阻滞」拆出原名走转人工，不再连坐原表「束支传导阻滞（多束支）」拒保。（v1.3 起改为单独的规则，使用者已确认采用，见 [CHANGE_LOG.md](./CHANGE_LOG.md)） |
 | 7 | **孕产与 BMI 覆盖不误报未收录** | 命中 `是否怀孕` / `孕期并发症` 规则时视为已覆盖「妊娠」；已有 `BMI` 数值时「肥胖/超重/体重指数增高」交由 BMI 规则评估，不重复报为未收录临床异常。 |
 | 8 | **同病种具体规则优先于笼统规则**（2026-12-14 新增） | 同一疾病既命中带细分指标的具体规则（如 `UW-CC-003` TI-RADS 3 级 ≤10mm 除外），又命中仅凭病名的笼统规则（如 `UW-CC-278` 患有甲状腺结节即拒保）时，以具体规则为准，笼统规则不参与结论聚合，但作为「已取代同病种笼统规则」留痕在结论页、复核页与 17+4 报告的命中要素中。未命中任何具体规则时笼统规则照常兜底；不同疾病之间仍取最严结论。实现见 `engine.ts` 的 `supersedeGenericRules`。 |
 | 9 | **同病种加费只取最高**（2026-12-14 新增） | 同一疾病命中多条加费规则（如 160/100 同时命中按数值的 `UW-CC-002` 与按分级的 `UW-PX-004`）时只保留比例最高的一条，其余作为“同病种重复加费”留痕；不同疾病之间的加费照常累加。 |
@@ -215,4 +218,8 @@ python scripts/build_fonts.py
   - [x] 审阅并合入 PR #1：6 款产品（含「康宁防癌保」）、693 条规则、21 棵追问树、55 种疾病科普/医学知识库双端页、大字适老模式与语音输入/朗读。
   - [x] 落地评审收尾：17+4 核保报告审核补充打印开关、重置规则库同步恢复 677+16 规则、Rust 老库追问树权威出处自动 UPSERT 同步；全量 211 项自动化测试（Vitest 205 + Cargo 6）通过。
   - [x] 打包新基线 Windows 安装程序 `UnderLens_1.2.0_x64-setup.exe`（8.71 MiB），推送 `main` 与 `v1.2.0` Tag 并完成 GitHub Release 发布。
-  - [ ] 课程提交前最后文书准备：文档导出排版、收齐 10 份核保报告成稿 PDF 与答辩演练（Android `.apk` 暂待）。
+- [x] **Milestone 6 · 队友 PR #2（v1.3.0）实机验收、评审收尾、Rust 原子命令补齐与重新出包（2026-12-18）**：
+  - [x] 实机验收并合入 PR #2：陪伴小宠物、「我的」页面、助手说话风格、使用前同意、补资料往来、以后怎样会更好试算、复查提醒、家人档案、改规则影响预览、办理情况看板、手机自适应视图、198 条项目组规则（共 891 条）及右束支新口径。
+  - [x] 落地评审收尾：PDF 内部核保报告与客户咨询单彻底清除蓝调回归原样式（1:1 白底黑灰官方模板 + 点阵圆盘纸面版式）、为「请客户补资料」及撤回补齐轻量状态反馈、Rust 侧补齐原子 `replace_case` 与 `delete_session`（总 IPC 29 个）；全量 302 项自动化测试（Vitest 294 + Cargo 8）全绿。
+  - [x] 解决文档冲突并统一拉齐 v1.3.0 口径；构建产出 `UnderLens_1.3.0_x64-setup.exe`（8.77 MiB）。
+  - [ ] 课程提交前最后文书准备：文档导出排版、收齐 10 份核保报告成稿 PDF、答辩演练与视需要发布 `v1.3.0` GitHub Release（Android `.apk` 暂待）。

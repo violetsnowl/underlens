@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { packAudit, unpackAudit } from '@/core/caseAudit';
+import { formatLocalDateTime } from '@/core/localTime';
 import {
   getSeedRules,
   SEED_DISEASE_TREES,
@@ -83,10 +84,6 @@ function writeLocal<T>(key: string, val: T): void {
   }
 }
 
-function nowStamp(): string {
-  return new Date().toISOString().replace('T', ' ').slice(0, 19);
-}
-
 function normalizeProviderProfile(p: AiProviderProfile): AiProviderProfile {
   return {
     ...p,
@@ -135,7 +132,7 @@ export const repository = {
       return invoke<ProductRecord>('upsert_product', { product });
     }
     const list = readLocal(LS_KEYS.products, () => SEED_PRODUCTS);
-    const updated = { ...product, updatedAt: nowStamp() };
+    const updated = { ...product, updatedAt: formatLocalDateTime() };
     const idx = list.findIndex((p) => p.id === product.id);
     if (idx >= 0) list[idx] = updated;
     else list.push(updated);
@@ -158,7 +155,7 @@ export const repository = {
       return invoke<RuleRecord>('upsert_rule', { rule });
     }
     const list = readLocal(LS_KEYS.rules, () => getSeedRules());
-    const updated = { ...rule, updatedAt: nowStamp() };
+    const updated = { ...rule, updatedAt: formatLocalDateTime() };
     const idx = list.findIndex((r) => r.ruleCode === rule.ruleCode);
     if (idx >= 0) list[idx] = updated;
     else list.unshift(updated);
@@ -172,7 +169,7 @@ export const repository = {
       return;
     }
     const list = readLocal(LS_KEYS.rules, () => getSeedRules()).map((r) =>
-      r.ruleCode === ruleCode ? { ...r, enabled, updatedAt: nowStamp() } : r
+      r.ruleCode === ruleCode ? { ...r, enabled, updatedAt: formatLocalDateTime() } : r
     );
     writeLocal(LS_KEYS.rules, list);
   },
@@ -219,7 +216,8 @@ export const repository = {
   // --- 会话与消息留痕 ---
   async listSessions(): Promise<SessionRecord[]> {
     if (isTauriRuntime()) {
-      return invoke<SessionRecord[]>('list_sessions');
+      const all = await invoke<SessionRecord[]>('list_sessions');
+      return all.filter((s) => s.status !== 'deleted');
     }
     return readLocal(LS_KEYS.sessions, () => [] as SessionRecord[]);
   },
@@ -229,8 +227,9 @@ export const repository = {
       return invoke<SessionRecord>('upsert_session', { session });
     }
     const list = readLocal(LS_KEYS.sessions, () => [] as SessionRecord[]);
-    const updated = { ...session, updatedAt: nowStamp() };
     const idx = list.findIndex((s) => s.id === session.id);
+    // 与桌面端一致：再次保存不改最初的创建时间
+    const updated = { ...session, createdAt: list[idx]?.createdAt ?? session.createdAt, updatedAt: formatLocalDateTime() };
     if (idx >= 0) list[idx] = updated;
     else list.unshift(updated);
     writeLocal(LS_KEYS.sessions, list);
@@ -251,11 +250,23 @@ export const repository = {
     }
     const all = readLocal(LS_KEYS.messages, () => ({} as Record<string, MessageRecord[]>));
     const list = all[message.sessionId] || [];
-    const saved = { ...message, createdAt: message.createdAt || nowStamp() };
+    const saved = { ...message, createdAt: message.createdAt || formatLocalDateTime() };
     list.push(saved);
     all[message.sessionId] = list;
     writeLocal(LS_KEYS.messages, all);
     return saved;
+  },
+
+  /** 彻底删除一次咨询的会话与全部消息（桌面端经 Rust 原子清理 SQLite，不留空记录） */
+  async deleteSession(sessionId: string): Promise<void> {
+    if (isTauriRuntime()) {
+      await invoke('delete_session', { sessionId });
+      return;
+    }
+    writeLocal(LS_KEYS.sessions, readLocal(LS_KEYS.sessions, () => [] as SessionRecord[]).filter((s) => s.id !== sessionId));
+    const messages = readLocal(LS_KEYS.messages, () => ({}) as Record<string, MessageRecord[]>);
+    delete messages[sessionId];
+    writeLocal(LS_KEYS.messages, messages);
   },
 
   // --- 核保结论台账与人工复核 ---
@@ -271,6 +282,21 @@ export const repository = {
     return saved;
   },
 
+  /**
+   * 后台改了客户信息或客户补资料后重新核保：按原主键原子更新，编号、ID 与创建时间均不变。
+   */
+  async reviseCase(previous: UnderwritingCaseRecord, next: UnderwritingCaseRecord): Promise<UnderwritingCaseRecord> {
+    const merged: UnderwritingCaseRecord = { ...next, id: previous.id, createdAt: previous.createdAt };
+    if (isTauriRuntime()) {
+      return unpackAudit(await invoke<UnderwritingCaseRecord>('replace_case', { record: packAudit(merged) }));
+    }
+    const list = readLocal(LS_KEYS.cases, () => [] as UnderwritingCaseRecord[]).map((c) =>
+      c.id === previous.id ? merged : c
+    );
+    writeLocal(LS_KEYS.cases, list);
+    return merged;
+  },
+
   async updateCaseReview(review: CaseReviewUpdate): Promise<void> {
     if (isTauriRuntime()) {
       await invoke('update_case_review', { review });
@@ -278,7 +304,7 @@ export const repository = {
     }
     const { caseId, ...changes } = review;
     const list = readLocal(LS_KEYS.cases, () => [] as UnderwritingCaseRecord[]).map((c) =>
-      c.id === caseId ? { ...c, ...changes, updatedAt: nowStamp() } : c
+      c.id === caseId ? { ...c, ...changes, updatedAt: formatLocalDateTime() } : c
     );
     writeLocal(LS_KEYS.cases, list);
   },
@@ -300,7 +326,7 @@ export const repository = {
       return invoke<AiProviderProfile>('upsert_provider', { provider });
     }
     const list = readLocal(LS_KEYS.providers, () => SEED_PROVIDERS);
-    const updated = { ...provider, updatedAt: nowStamp() };
+    const updated = { ...provider, updatedAt: formatLocalDateTime() };
     const idx = list.findIndex((p) => p.id === provider.id);
     if (idx >= 0) list[idx] = updated;
     else list.push(updated);

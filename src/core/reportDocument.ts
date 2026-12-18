@@ -3,8 +3,8 @@ import { formatHitEvidence } from './reportContract';
 import type { UnderwritingCaseRecord } from './types';
 
 /**
- * 核保审核报告的内容结构。网页预览与导出的 HTML 都按这份结构排版，保证两边内容一致。
- * 前两节严格对应《核保结论报告模版.pdf》的 17 个主表字段与 4 列规则详情；其后是审核补充内容，没有内容的整节不出现。
+ * 核保审核报告的内容结构与白底黑灰原样式。网页预览与导出的 HTML 共用同一份结构，保证两边一致。
+ * 前两节严格 1:1 对应《核保结论报告模版.pdf》的 17 个主表字段与 4 列规则详情；其后是审核补充内容，没有内容的整节不出现。
  */
 export type ReportSection =
   | {
@@ -36,7 +36,7 @@ function noRuleRow(record: UnderwritingCaseRecord): string[] {
 
 export interface ReportRenderOptions {
   includeSignoff: boolean;
-  /** 是否附上审核补充三节（风险点标注 / 缺失信息与转人工原因 / 问答摘要），默认 true */
+  /** 是否附上审核补充（风险点、缺失信息与转人工原因、问答摘要、信息修改与补充资料记录），默认 true */
   includeAudit?: boolean;
 }
 
@@ -49,6 +49,8 @@ export function hasAuditSupplements(record: UnderwritingCaseRecord): boolean {
     audit.missingItems.length > 0 ||
     audit.transferItems.length > 0 ||
     audit.qaSummary.length > 0 ||
+    (audit.revisions ?? []).length > 0 ||
+    (audit.exchanges ?? []).some((e) => !e.withdrawnAt) ||
     record.transferToHuman
   );
 }
@@ -144,6 +146,55 @@ export function buildReportSections(
     });
   }
 
+  const revisions = audit?.revisions ?? [];
+  if (revisions.length > 0) {
+    sections.push({
+      kind: 'table',
+      title: '客户信息修改记录',
+      columns: [
+        { title: '时间与修改人', width: 21 },
+        { title: '修改内容', width: 37 },
+        { title: '修改原因', width: 20 },
+        { title: '结论变化', width: 22 },
+      ],
+      rows: revisions.map((r) => [
+        `${r.at}\n${r.by}`,
+        r.changes.map((c) => `${c.label}: ${c.before} → ${c.after}`).join('\n') || '没有改动，按现行规则重新核保',
+        r.reason || '-',
+        r.conclusionBefore === r.conclusionAfter ? `${r.conclusionAfter}（不变）` : `${r.conclusionBefore} → ${r.conclusionAfter}`,
+      ]),
+    });
+  }
+
+  const exchanges = audit?.exchanges?.filter((e) => !e.withdrawnAt) ?? [];
+  if (exchanges.length > 0) {
+    sections.push({
+      kind: 'table',
+      title: '补充资料记录',
+      columns: [
+        { title: '核保员要求', width: 20 },
+        { title: '请客户补充', width: 30 },
+        { title: '客户答复', width: 32 },
+        { title: '处理', width: 18 },
+      ],
+      rows: exchanges.map((e) => [
+        `${e.askedAt}\n${e.by}`,
+        [...e.items, e.note].filter(Boolean).join('\n'),
+        e.reply
+          ? [
+              e.reply.at,
+              ...e.items.map((item, i) => (e.reply!.answers[i] ? `${item}: ${e.reply!.answers[i]}` : '')),
+              e.reply.note,
+              e.reply.reports.length > 0 ? `识别了《${e.reply.reports.join('》《')}》` : '',
+            ]
+              .filter(Boolean)
+              .join('\n')
+          : '还没有答复',
+        e.reply ? (e.reply.changed > 0 ? `改了 ${e.reply.changed} 项，已重新核保` : '核保信息没有变') : '-',
+      ]),
+    });
+  }
+
   if (options.includeSignoff && record.reviewStatus !== '待复核') {
     sections.push({
       kind: 'grid',
@@ -171,7 +222,7 @@ function escapeHtml(raw: string): string {
 
 const cell = (text: string) => escapeHtml(text).replace(/\n/g, '<br>');
 
-/** 可独立打开、打印为 A4 的 HTML 归档 */
+/** 可独立打开、打印为 A4 的 HTML 归档（白底黑灰表格，1:1 对齐官方模板） */
 export function renderReportHtml(record: UnderwritingCaseRecord, options: ReportRenderOptions): string {
   const body = buildReportSections(record, options)
     .map((s) => {
@@ -200,12 +251,12 @@ export function renderReportHtml(record: UnderwritingCaseRecord, options: Report
 <title>核保结论报告-${escapeHtml(record.caseNo)}</title>
 <style>
   @page { size: A4; margin: 14mm; }
-  body { font-family: "Microsoft YaHei", "PingFang SC", "SimSun", sans-serif; color: #111827; margin: 0 auto; max-width: 794px; padding: 28px 36px; background: #fff; font-size: 13px; line-height: 1.6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  h1 { text-align: center; font-size: 22px; font-weight: 700; margin: 0 0 24px; letter-spacing: 1px; }
-  h2 { font-size: 15px; font-weight: 700; margin: 22px 0 10px; break-after: avoid; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", "SimSun", sans-serif; color: #171717; margin: 0 auto; max-width: 794px; padding: 28px 36px; background: #fff; font-size: 13px; line-height: 1.6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1 { text-align: center; font-size: 22px; font-weight: 700; margin: 0 0 24px; letter-spacing: 1px; color: #171717; }
+  h2 { font-size: 15px; font-weight: 700; margin: 22px 0 10px; break-after: avoid; color: #171717; }
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  th, td { border: 1px solid #9ca3af; padding: 8px 10px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-  th { background: #f3f4f6; font-weight: 700; text-align: center; }
+  th, td { border: 1px solid #a3a3a3; padding: 8px 10px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  th { background: #f5f5f5; font-weight: 700; text-align: center; }
   td.lbl { font-weight: 700; background: #fafafa; }
   thead { display: table-header-group; }
   tr, .keep { break-inside: avoid; }

@@ -8,6 +8,7 @@ import {
 } from '@/core/reportDocument';
 import type { UnderwritingCaseRecord } from '@/core/types';
 import { getConclusionPlate } from '../plate/palettes';
+import { PaperActions } from '../ui/PaperActions';
 import { PaperDesk } from '../ui/PaperDesk';
 
 interface UnderwritingReportModalProps {
@@ -16,19 +17,19 @@ interface UnderwritingReportModalProps {
   onClose: () => void;
 }
 
-/** 报告版式沿用官方模板，不跟随界面字体 */
+/** 报告版式严格 1:1 沿用官方白底黑灰模板，不跟随界面字体 */
 const REPORT_FONT =
-  '"Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, sans-serif';
+  '"Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, -apple-system, sans-serif';
 
-const CELL = 'border border-slate-400 px-2.5 py-2 whitespace-pre-line [overflow-wrap:anywhere]';
-const LABEL = `${CELL} font-bold bg-slate-50`;
+const CELL = 'border border-neutral-400 px-2.5 py-2 whitespace-pre-line [overflow-wrap:anywhere]';
+const LABEL = `${CELL} font-bold bg-neutral-50`;
 
 function SectionTable({ section }: { section: ReportSection }) {
   return (
     <section className={keepsTogether(section) ? 'print-keep-together' : undefined}>
-      <h2 className="text-[15px] font-bold mt-7 mb-2.5 first:mt-0">{section.title}</h2>
+      <h2 className="mt-7 mb-2.5 text-[15px] font-bold text-neutral-900 first:mt-0">{section.title}</h2>
       {section.kind === 'grid' ? (
-        <table className="w-full border-collapse table-fixed border border-slate-400">
+        <table className="w-full table-fixed border-collapse border border-neutral-400">
           <colgroup>
             <col className="w-[16%]" />
             <col className="w-[34%]" />
@@ -53,16 +54,16 @@ function SectionTable({ section }: { section: ReportSection }) {
           </tbody>
         </table>
       ) : (
-        <table className="w-full border-collapse table-fixed border border-slate-400">
+        <table className="w-full table-fixed border-collapse border border-neutral-400">
           <colgroup>
             {section.columns.map((c) => (
               <col key={c.title} style={{ width: `${c.width}%` }} />
             ))}
           </colgroup>
           <thead>
-            <tr className="bg-slate-100">
+            <tr className="bg-neutral-100">
               {section.columns.map((c) => (
-                <th key={c.title} className="border border-slate-400 px-2.5 py-2 text-center font-bold">
+                <th key={c.title} className="border border-neutral-400 px-2.5 py-2 text-center font-bold">
                   {c.title}
                 </th>
               ))}
@@ -91,19 +92,8 @@ export function UnderwritingReportModal({ open, record, onClose }: UnderwritingR
 
   if (!open) return null;
 
+  const options = { includeSignoff, includeAudit };
   const showAuditToggle = hasAuditSupplements(record);
-
-  const handleDownloadStandaloneHtml = () => {
-    const blob = new Blob([renderReportHtml(record, { includeSignoff, includeAudit })], {
-      type: 'text/html;charset=utf-8',
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `核保结论报告-${record.productCode}-${record.finalConclusion}-${record.caseNo}.html`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
 
   return (
     <PaperDesk
@@ -124,7 +114,7 @@ export function UnderwritingReportModal({ open, record, onClose }: UnderwritingR
                     checked={includeAudit}
                     onChange={(e) => setIncludeAudit(e.target.checked)}
                   />
-                  附上审核补充（风险点 / 缺失项 / 问答摘要）
+                  附上审核补充（风险点、缺失项、问答和修改记录）
                 </label>
               )}
               {record.reviewStatus !== '待复核' && (
@@ -141,23 +131,24 @@ export function UnderwritingReportModal({ open, record, onClose }: UnderwritingR
             </div>
           )}
           <div className="mt-8 flex flex-col items-start gap-3">
-            <button type="button" onClick={() => window.print()} className="btn btn-solid">
-              打印或导出 PDF
-            </button>
-            <button type="button" onClick={handleDownloadStandaloneHtml} className="btn">
-              导出 HTML 归档
-            </button>
+            <PaperActions
+              printLabel="打印或导出 PDF"
+              file={{
+                label: '导出 HTML 归档',
+                name: `核保结论报告-${record.productCode}-${record.finalConclusion}-${record.caseNo}.html`,
+                render: () => renderReportHtml(record, options),
+              }}
+            />
           </div>
         </>
       }
     >
-      {/* 前两节 1:1 对齐官方模板的 17 个主表字段与 4 列规则详情，其后为可选审核补充内容 */}
       <article
-        className="print-report-sheet report-sheet paper !bg-white mx-auto min-w-[660px] max-w-[794px] min-h-[1000px] px-10 py-10 text-[#111827] text-[13px] leading-relaxed"
-        style={{ fontFamily: REPORT_FONT, fontVariantNumeric: 'normal' }}
+        className="print-report-sheet report-sheet mx-auto max-w-[794px] min-w-[640px] min-h-[1000px] bg-white px-10 py-10 text-[13px] leading-[1.6] text-neutral-900 [font-variant-numeric:normal]"
+        style={{ fontFamily: REPORT_FONT }}
       >
-        <h1 className="text-center text-[22px] font-bold tracking-wide mb-7">核保结论报告</h1>
-        {buildReportSections(record, { includeSignoff, includeAudit }).map((section) => (
+        <h1 className="mb-7 text-center text-[22px] font-bold tracking-[1px] text-neutral-900">核保结论报告</h1>
+        {buildReportSections(record, options).map((section) => (
           <SectionTable key={section.title} section={section} />
         ))}
       </article>

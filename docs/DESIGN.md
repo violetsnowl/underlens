@@ -2,8 +2,8 @@
 
 > **课程背景**：《保险运营程序设计与实践》模块 3 · Vibe Coding 实践（瑞泰人寿保险有限公司命题）  
 > **文档性质**：课程交付物 ③ · 系统架构与详细设计文档  
-> **适用版本**：v1.2.0（Tauri 2.12.1 + React 19 + TypeScript + Rust / SQLite）  
-> **最后更新**：2026-12-16
+> **适用版本**：v1.3.0（Tauri 2.12.1 + React 19 + TypeScript + Rust / SQLite）  
+> **最后更新**：2026-12-18
 
 ---
 
@@ -26,8 +26,8 @@
 ```mermaid
 flowchart TD
     subgraph UI["表现层 src/components/"]
-        CUI["客户端视图：选品 / 问询 / 确认卡 / 结论 / 咨询单 / 独立医学科普页"]
-        AUI["核保后台五栏：概览点阵 / 规则库与编辑器 / 产品管理 / 复核台与17+4报告 / 医学知识库"]
+        CUI["客户端视图：选品 / 问询 / 确认卡 / 结论 / 咨询单 / 「我的」 / 医学科普"]
+        AUI["核保后台五栏：概览看板 / 规则库与影响预览 / 产品管理 / 复核与补资料 / 医学知识库"]
         MUI["模型接入抽屉：ProviderSwitchDrawer + ModelComboBox + SelectMenu"]
     end
 
@@ -69,7 +69,7 @@ flowchart TD
 
 ### 1.3 核心架构红线：AI 能力与核保裁决 100% 物理隔离
 - **AI 职责（仅限 `src/services/aiClient.ts`）**：将自然语言或体检报告图像/文本转为结构化 `Partial<CustomerFacts>` JSON 槽位；System Prompt 显式禁止大模型输出任何承保结论。
-- **确定性引擎职责（锁定在 `src/core/`）**：所有 BMI 换算、血压分级、职业类别推断、疾病追问树遍历、693 条规则 DSL 求值、严格度聚合、条款清洗（拒保清条款/延期仅留月数）及未收录异常转人工判定，100% 由本地确定性函数计算，确保“同等要素在任何时间、任意模型下结论严格可复现、可审计”。
+- **确定性引擎职责（锁定在 `src/core/`）**：所有 BMI 换算、血压分级、职业类别推断、疾病追问树遍历、891 条规则 DSL 求值、严格度聚合、条款清洗（拒保清条款/延期仅留月数）及未收录异常转人工判定，100% 由本地确定性函数计算，确保“同等要素在任何时间、任意模型下结论严格可复现、可审计”。
 
 ---
 
@@ -83,7 +83,7 @@ underlens/
 │   ├── disease_trees.json       # 老师 13 种疾病的追问树、医学科普与核保资料清单
 │   ├── disease_trees_extra.json # 项目组补充的 8 棵追问树
 │   ├── medical_knowledge.json   # 医学知识库（42 种 + 13 种出处）
-│   ├── rules_extra.json         # 项目组补充的 16 条规则与防癌险产品
+│   ├── rules_extra.json         # 项目组补充的 214 条规则与防癌险产品
 │   ├── synonyms.json            # 159 条规范同义词字典、枚举映射与 20 字段 Schema
 │   └── cleaning_audit.json      # 88 条机器可读脏数据清洗审计日志
 ├── scripts/
@@ -95,7 +95,7 @@ underlens/
 ├── src/
 │   ├── App.tsx                  # 顶层双端壳层、全局数据状态与模型抽屉挂载
 │   ├── index.css                # 视觉令牌（--u / --rail-pad / --rail）、组件样式与 @media print 隔离
-│   ├── core/                    # 纯 TypeScript 确定性核心领域层（含 19 套 Vitest 单测）
+│   ├── core/                    # 纯 TypeScript 确定性核心领域层（含 28 套 Vitest 单测）
 │   │   ├── types.ts             # 全系统领域模型与 IPC 契约类型
 │   │   ├── seedData.ts          # 静态种子数据加载与官方体检报告真值基准
 │   │   ├── dsl.ts               # 20 字段确定性 DSL 解析、序列化与自然语言预览
@@ -122,11 +122,11 @@ underlens/
 │   │   ├── repository.ts        # Tauri IPC / Web localStorage 持久化仓库抽象
 │   │   ├── aiClient.ts          # OpenAI-Compatible 客户端、/models 拉取、思考块剥离与回退兜底
 │   │   └── pdfExamParser.ts     # pdfjs-dist 离线文本提取与前 4 页高清图渲染
-│   └── components/              # 纯表现层（客户三幕、医学科普、后台五栏、色盲检查图点阵引擎、纸面浮层）
+│   └── components/              # 纯表现层（客户三幕与小宠物、「我的」、医学科普、后台五栏、点阵引擎、纸面浮层）
 ├── src-tauri/
 │   ├── tauri.conf.json          # Tauri 2 应用配置与 Windows NSIS 安装包配置
 │   └── src/
-│       ├── lib.rs               # 启动建库、应用目录初始化与 27 个 IPC 命令注册
+│       ├── lib.rs               # 启动建库、应用目录初始化与 29 个 IPC 命令注册
 │       ├── db.rs                # SQLite 8 表 DDL、无损自动迁移、幂等灌库与全部 DB 命令
 │       └── ai_proxy.rs          # 无 CORS Reqwest HTTPS 代理（chat / list_models / ping）
 └── docs/                        # 顶层真源文档体系（PROJECT_CHARTER / REQUIREMENT / DESIGN / PLAN / CHANGE_LOG）
@@ -226,7 +226,7 @@ CREATE TABLE IF NOT EXISTS products (
     updated_at TEXT NOT NULL
 );
 
--- 2. 核保规则库表（首次启动灌入 677 条清洗规则，再补入 16 条项目组规则）
+-- 2. 核保规则库表（首次启动灌入 677 条清洗规则，再补入 214 条项目组规则）
 CREATE TABLE IF NOT EXISTS rules (
     rule_code TEXT PRIMARY KEY,
     source TEXT NOT NULL DEFAULT 'custom',
@@ -350,15 +350,15 @@ CREATE TABLE IF NOT EXISTS app_settings (
 
 ## 4. 前后端 IPC 契约与多模型代理设计
 
-### 4.1 Tauri IPC 命令全景（共 27 个命令，注册于 `src-tauri/src/lib.rs`）
+### 4.1 Tauri IPC 命令全景（共 29 个命令，注册于 `src-tauri/src/lib.rs`）
 
 | 模块 | 命令名称 | 输入 / 输出概要 |
 | :--- | :--- | :--- |
 | **启动引导** | `db_bootstrap` | 无参 → 一次性返回全量 `products / rules / diseaseTrees / providers / settings / cases` |
 | **产品目录** | `list_products`、`upsert_product`、`delete_product` | 产品列表查询、新增/更新、按 ID 删除 |
-| **规则库热管理** | `list_rules`、`upsert_rule`、`toggle_rule`、`delete_rule`、`replace_all_rules`、`import_rules_merge`、`reset_rules_to_seed` | 规则增删改查、启停开关、原子事务整库热替换、增量合并导入、重置为 677 条清洗基线（前端触发重置时随即经 `upsert_rule` 补回 16 条扩展规则，共恢复 693 条） |
-| **会话与审计** | `list_sessions`、`upsert_session`、`list_messages`、`append_message` | 预核保会话状态快照保存、按会话 ID 读取与追加消息留痕 |
-| **核保台账** | `list_cases`、`create_case`、`update_case_review`、`delete_case` | 核保案件落库、人工复核状态/最终结论/三项条款/工单号/批注原子更新（保留 `auto_conclusion` 不变） |
+| **规则库热管理** | `list_rules`、`upsert_rule`、`toggle_rule`、`delete_rule`、`replace_all_rules`、`import_rules_merge`、`reset_rules_to_seed` | 规则增删改查、启停开关、原子事务整库热替换、增量合并导入、重置为 677 条清洗基线（前端触发重置时随即经 `import_rules_merge` 补回 214 条项目组规则，共恢复 891 条） |
+| **会话与审计** | `list_sessions`、`upsert_session`、`list_messages`、`append_message`、`delete_session` | 预核保会话状态快照保存、按会话 ID 读取/追加消息留痕、彻底删除会话并清理关联消息 |
+| **核保台账** | `list_cases`、`create_case`、`replace_case`、`update_case_review`、`delete_case` | 核保案件落库、后台修订/补资料按原主键原子更新（保留原 `id` 与 `created_at`）、人工复核状态/最终结论/三项条款/工单号/批注原子更新 |
 | **模型与全局设置** | `list_providers`、`upsert_provider`、`delete_provider`、`get_settings`、`save_settings` | 多网关配置持久化、激活角色与离线兜底开关保存 |
 | **无 CORS AI 代理** | `ai_chat_completion`、`ai_list_models`、`ai_ping_provider` | POST `/chat/completions` 透传、GET `/models` 拉取并去重排序模型目录、兼容思考模型的连通性测速 |
 
@@ -415,7 +415,7 @@ flowchart LR
 - **人工改判一致性（`policyTerms.ts`）**：核保员在后台仅「人工调整」可修改最终结论并受条款必填/数值范围约束；改选「已确认」或「退回待复核」时自动按 `matchedRules` 重新还原系统原判与原判条款。
 
 ### 5.4 疾病识别与远端合并安全防线（`diseaseMentions.ts`）
-- **长词占位与防嵌套**：候选词按长度降序匹配并占位，防止「不完全左束支传导阻滞」拆出「束支传导阻滞」误拒、「非酒精性脂肪肝」误判为「酒精性脂肪肝」；将「右束支传导阻滞 / 不完全性右束支传导阻滞 / 完全性右束支传导阻滞」显式占位拆出，落入未收录转人工而非连坐多束支拒保。
+- **长词占位与防嵌套**：候选词按长度降序匹配并占位，防止「不完全左束支传导阻滞」拆出「束支传导阻滞」误拒、「非酒精性脂肪肝」误判为「酒精性脂肪肝」；将「右束支传导阻滞 / 不完全性右束支传导阻滞 / 完全性右束支传导阻滞」显式占位拆出，不连坐多束支拒保（v1.3 之前转人工，v1.3 起有单独的规则）。
 - **上下文与否定防护**：屏蔽「喘气胸闷」「远视力」「物流产品」「宫颈癌筛查」「肿瘤科医生」等伪命中；支持前置/并列/后置否定及「X 家族史」分离。
 - **远端结果清洗去重（`mergeExtractedDiseases`）**：`isLifestyleDiseaseTerm` 严格拦截远端模型误塞进 `diseases` 的「吸烟/抽烟/饮酒/喝酒/吸烟史/酒精摄入」（绝不误伤「酒精性脂肪肝」「烟雾病」），并把远端返回的部位癌症（如「肺癌」）与本地归类（「除甲癌外的恶性肿瘤」）合并去重；若规则库存在具体病名规则则优先保留具体病名。
 
@@ -440,7 +440,7 @@ flowchart LR
 - 输入：原始 `rule_export_规则清单.xlsx`（683 条）+ `作业材料.xlsx`（13 种疾病精细树）
 - 输出：677 条零冲突规则（去重 15 条 + 缺口补齐 9 条）、13 棵疾病树、158 条同义词映射、0 条未解析 DSL 子句、0 组同险种重复条件冲突、0 条残留英文 slug 或 `disease_` 前缀。
 
-### 7.2 自动化测试矩阵（v0.1.0 共 75 项全绿；v1.2.0 共 211 项全绿：前端 205 + Rust 6，见 §9.6）
+### 7.2 自动化测试矩阵（v0.1.0 共 75 项；v1.2.0 共 211 项；v1.3.0 共 302 项全绿：前端 294 + Rust 8）
 
 | 测试套件 | 用例数 | 覆盖范围 | 结果 |
 | :--- | :---: | :--- | :---: |
@@ -457,7 +457,7 @@ flowchart LR
 - **真 API Key 桌面端实机联调（2026-12-14，关闭离线兜底）**：接入真实 OpenAI 兼容网关（`deepseek/deepseek-v4.1-flash`），完成 `/models` 拉取（115 个模型）、连通性测试、真实上传官方 `体检报告.pdf`（精准命中 `UW-CC-007 +15%` 与 `UW-CC-010 除外脂肪肝及其并发症`，未收录异常仅留 `胰腺回声增强` 与 `QRS 时限增宽`）、高血压二级 + TI-RADS 4a + 烟酒隔离抽槽及意外险怀孕（精准命中 `UW-CC-024 除外妊娠期并发症` 且不误转人工）全部实机通过。
 - **多分辨率与打印走查**：Chrome 下完成 57 项端到端走查及 `1024×700 / 1380×880 / 1920×1080 / 2560×1370` 四档分辨率截图复测，控制台 0 error / 0 pageerror，后台顶栏对齐误差 ≤ 0.02px，1024px 规则库 0 溢出，咨询单完整分页、17+4 核保报告单页无空白尾页。
 - **千问实机回归（2026-12-14，v1.1）**：浏览器版接入阿里云百炼（文字 `qwen3.8-flash`、看报告 `qwen3.8-max`、语音 `qwen3-asr-flash`），重跑上述三个核心场景，结论与 DeepSeek 实测完全一致；语音输入用电脑合成的语音测试，约 1.5 秒出字、口语信息全部抽准（未用真人麦克风测试）。详见 §8.7。
-- **打包构建验证**：通过 `npm run typecheck`、`npm run build`、`cargo check` 与 `npm run tauri:build` 全量构建；已产出基线版（`v0.1.0`，8.67 MiB，已通过无边框融合顶栏实机验收）与当前发布版 Windows NSIS 独立安装包 `src-tauri/target/release/bundle/nsis/UnderLens_1.2.0_x64-setup.exe`（8.71 MiB，含内嵌静态 SQLite、离线字体与 PDF 解析 Worker，零外部依赖）并随 `v1.2.0` Tag 发布至 GitHub Release。Android `.apk` 打包当前暂待（已保留 Tauri 2 `mobile_entry_point` 入口宏供后续按需拓展）。
+- **打包构建验证**：通过 `npm run typecheck`、`npm run build`、`cargo check` 与 `npm run tauri:build` 全量构建；已依次产出 `v0.1.0`（8.67 MiB）、`v1.2.0`（8.71 MiB）及当前 `v1.3.0` Windows NSIS 独立安装包 `src-tauri/target/release/bundle/nsis/UnderLens_1.3.0_x64-setup.exe`（8.77 MiB，含内嵌静态 SQLite、离线字体与 PDF 解析 Worker，零外部依赖）。Android `.apk` 打包当前暂待（已保留 Tauri 2 `mobile_entry_point` 入口宏供后续按需拓展）。
 
 ---
 
@@ -483,13 +483,13 @@ flowchart LR
 flowchart LR
     A["启动 bootstrap"] --> B{"设置 project_seed_version<br/>是否为当前版本？"}
     B -- 是 --> Z["直接进入界面"]
-    B -- 否 --> C["第一次：补入全部 UW-PX 规则<br/>升级：只更新没人改过的旧版规则<br/>（复用 upsert_rule）"]
+    B -- 否 --> C["第一次：补入全部 UW-PX 规则<br/>升级：补入新版本才有的规则，并更新没人改过的旧版规则<br/>（复用 import_rules_merge、upsert_rule）"]
     C --> D["第一次：补入防癌险产品<br/>（复用 upsert_product）"]
     D --> E["写入版本号与一条规则修改记录<br/>（复用 save_settings）"]
     E --> Z
 ```
 
-- **不覆盖人工改动**：核保师删除或修改过的补充规则不会被补回或覆盖。`rules_extra.json` 的 `superseded` 保存历次旧文本，升级时库里的规则与旧文本完全一致才更新；v1.2.0 起后台点击「重置为初始规则库」会一并恢复 677 条清洗基线与 16 条扩展规则（共 693 条），避免防癌险规则真空。
+- **不覆盖人工改动**：核保师删除或修改过的补充规则不会被补回或覆盖。`rules_extra.json` 的 `superseded` 保存历次旧文本，升级时库里的规则与旧文本完全一致才更新；后台点击「重置为初始规则库」会一并恢复 677 条清洗基线与 214 条项目组扩展规则（共 891 条），避免防癌险规则真空。
 - **追问树**：浏览器版在 `seedData.ts` 中合并两份追问树；桌面版在 `db.rs` 通过 `sync_seed_diseases` 统一做幂等 UPSERT（v1.2.0 由原 `seed_diseases_if_empty` + `seed_extra_diseases` 合并升级），每次启动既补齐 8 棵项目组追问树，也自动将 13 棵课程追问树的权威出处刷新为最新核对版本。
 - **规则修改记录**：存入通用设置表的 `rule_change_log` 键（JSON 数组，最新在前，上限 300 条），`App.tsx` 在新建 / 修改 / 启停 / 删除 / 导入 / 整库替换 / 重置的处理函数里统一写入，桌面版无需新表。
 - 新增设置键：`project_seed_version`、`rule_change_log`、`elder_mode`、`asr_model`、`voice_consent`。
@@ -550,9 +550,9 @@ flowchart LR
 | 13 种老师追问树的疾病定义与结论 | 老师《作业材料.xlsx》 | 沿用原文。出处名称原为组内填写，核对后全部改为能查到的文献；其中 4 个原名称查不到，已替换 |
 | 国内指南与共识 | 公开题录 | 核对名称、发布单位、刊期；没有逐条对照全文 |
 | 8 棵补充追问树 | 项目组编写 | 痛风每年 2 次、血尿酸 540、胆囊息肉 1 厘米、肺结节稳定 2 年、BI-RADS 分级有公开依据；结石 1 厘米、术后 3 个月、甲亢稳定 6 个月等为模拟口径 |
-| 16 条补充规则 | 项目组编写 | 血压分级、乙肝与丙肝的肝癌风险、萎缩性胃炎的癌变风险有公开依据；加费比例、除外、延期、拒保均为模拟口径 |
+| v1.1 的 16 条补充规则（v1.3 的 198 条见 §10.7） | 项目组编写 | 血压分级、乙肝与丙肝的肝癌风险、萎缩性胃炎的癌变风险有公开依据；加费比例、除外、延期、拒保均为模拟口径 |
 
-核对中改正的规则：`UW-PX-108` 原把慢阻肺列入防癌险标准体，而默沙东指出吸烟的慢阻肺患者肺癌风险更高，现移出该规则，转人工核保。
+核对中改正的规则：`UW-PX-108` 原把慢阻肺列入防癌险标准体，而默沙东指出吸烟的慢阻肺患者肺癌风险更高，现移出该规则（v1.3 起另有除外肺癌的规则）。
 
 ### 8.9 免安装测试包（给组员测试用）
 
@@ -659,3 +659,93 @@ flowchart TD
 - **界面**：[ScienceWorkspace.tsx](../src/components/knowledge/ScienceWorkspace.tsx)（客户）沿用首页点阵图，图里的字取病名中的器官或所属系统；[KnowledgeView.tsx](../src/components/admin/KnowledgeView.tsx)（后台）；[TopicHandout.tsx](../src/components/knowledge/TopicHandout.tsx) 为一页 A4 讲解单。
 - **对话不丢**：从问询切到医学科普时只隐藏问询页，不卸载。切到核保工作台仍会结束当前问询，与原来一致。
 - **联网模式**：源码运行时从本机 `.env.local` 读取密钥，免安装包从同一文件夹的文本文件读取；两者都只在本机提供给页面，密钥不进源码仓库，也不进构建产物。
+
+---
+
+## 10. v1.3 设计（2026-12-17）
+
+### 10.1 陪伴小宠物
+- [Companion.tsx](../src/components/client/Companion.tsx) 用 SVG 画造型、CSS 做动作；状态有空闲、倾听、思考、高兴、关心、打盹六种，由页面当前状态决定。系统设置了“减少动画”时不循环动。
+- 说的话全部在 [companionLines.ts](../src/core/companionLines.ts) 里预先写好，只解释题目和去哪里找，不暗示怎么答更有利，不许诺结果。
+
+### 10.2 职业换算
+- [occupation.ts](../src/core/occupation.ts) 沿用原有职业换算表，补上每一类的叫法和示例；测试保证每个示例都能换算回本类。
+- 各险种对某类职业的处理由 `occupationOutcome` 实时取自规则库。
+
+### 10.3 类似情况对比
+- [similarCases.ts](../src/core/similarCases.ts) 的三种参照都来自规则引擎或本机台账，没有编造的示例案件。对比只展示，不改变本次结论。
+- 旧案只取同险种、有相同疾病、已经复核、且不是同一次咨询的案件，最多 3 件；年龄只显示到年代。
+
+### 10.4 多次核保与后台修改
+- 同一次咨询用同一个会话编号，每确认一次新增一件案件；[recordHistory.ts](../src/core/recordHistory.ts) 按会话归组并对比前后差异。
+- [caseRevision.ts](../src/core/caseRevision.ts) 负责后台修改：结论仍由规则引擎重新给出，客户当时的问答摘要不改，改动写入 `audit.revisions`。
+- 存储沿用原来的表：`revisions` 随 `audit` 打包在 `facts` 里。桌面版通过 Rust 原子命令 `replace_case` 按原 `id` 原地 `UPDATE`，保持 `id`、台账排序与 `created_at` 不变，并正确刷新 `updated_at`。
+
+### 10.5 单证版式（评审收尾回归无蓝原样式）
+- 内部《核保结论报告》（[reportDocument.ts](../src/core/reportDocument.ts)、[UnderwritingReportModal.tsx](../src/components/admin/UnderwritingReportModal.tsx)）严格保持 1:1 官方白底黑灰表格原样式，不包含蓝色调，预览与 HTML 归档同源并统一转义；审核补充开关可一键切换纯 17+4 单页模板。
+- 客户端《预核保参考咨询单》（[ConsultationExportModal.tsx](../src/components/ConsultationExportModal.tsx)）回归核镜点阵圆盘 `<Plate />` + 纸面墨色原样式（不展示结论时点阵圆盘自动切为产品字），结合 [consultDocument.ts](../src/core/consultDocument.ts) 提供无规则编号文字版与台账改判同步；[formDocument.ts](../src/core/formDocument.ts) 内置样式亦同步清零蓝调。
+
+### 10.6 手机页面
+- 全部规则在 [mobile.css](../src/mobile.css)，宽度 760px 以内生效；桌面版窗口最小 1024px，不受影响。
+- `npm run dev:phone` 监听局域网；[vite.config.ts](../vite.config.ts) 只把密钥交给本机地址。非 https 下浏览器不提供麦克风和剪贴板接口：语音按钮不显示，复制改用兼容写法。
+
+### 10.7 补充核保规则
+- 规则全部写在 [rules_extra.json](../data/rules_extra.json)，引擎不含任何病名判断。每条带三个说明字段：`since`（从哪个版本开始有）、`basis`（老师材料 / 公开医学资料 / 项目组口径）、`review_focus`（需要重点审核）。
+- **取舍顺序**：老师规则已有的不碰 → 老师材料能推出来的照做 → 有公开医学资料的写明出处 → 其余从严并标明是模拟口径。描述第一句是给客户看的，后面是依据，只在后台和报告里显示。
+- **意外险**：默认标准体；会直接造成事故或说不清是病还是意外的，除外相应事故；重度失能与器官衰竭拒保。做法沿用老师对精神疾病、酒精依赖“除外相应事故”的写法。
+- **防癌险**：恶性肿瘤拒保；与某种癌症有明确关联的，只除外那一种；原因不明的症状先延期；其余标准体。
+- **同病同险种只有一条只写病名的规则**，由 [supplementRules.test.ts](../src/core/__tests__/supplementRules.test.ts) 保证；同一文件还检查没有漏病、没有落空的档位、老师规则已有的结论不变。
+- **升级**：[projectSeed.ts](../src/core/projectSeed.ts) 比较 `since` 与库里记录的版本，只补之后新增的；更早版本里就有、现在库里没有的视为被核保师删除，不补回。
+
+### 10.8 助手说话风格
+- 五种人设写在 [persona.ts](../src/core/persona.ts)：名字、介绍、朗读快慢、给模型的人设提示词、预先写好的说法。选择存在设置项 `assistant_persona`。
+- **分工**：状态机给出这一轮要问的要点（`ask`）和标准说法，人设只负责怎么说。消息里存着 `ask`，中途换人时用同一个问题重说一遍，选项不变。
+- **模型改写的检查**（`acceptRestyled`）：要点必须原样出现且只出现一次；不许出现结论词、安慰性或诊断性的话、没来由的数字；长度有上限。任何一项不过就用写好的说法。点选项时直接用写好的说法，不等模型；改写最多等 8 秒。
+- 标准风格“小镜”不调用模型，文字与原来一致。
+
+### 10.9 “我的”页面
+- [MyWorkspace.tsx](../src/components/me/MyWorkspace.tsx)：与选品、医学科普共用同一套舞台（`stage`）。没翻开时是大列表加点阵图，每一项的字和底色在 [palettes.ts](../src/components/plate/palettes.ts) 的 `MY_PLATES`；翻开后左边是内容，右边是小图和其他各项的入口。手机上图在上、列表在下，翻开后只留内容。有事要办的（等您补资料、未读消息、提醒到期）在列表里一直显示。固定文字集中在 [serviceTexts.ts](../src/core/serviceTexts.ts)，只写系统实际的做法。
+- **咨询记录**：没聊完的取自会话表里有对话、还没有案件的会话；“接着聊”恢复对话、已填信息和问到的位置。信息卡上的手动修改也会随会话保存。
+- **消息通知**（[notices.ts](../src/core/notices.ts)）：由台账现算，不另存消息；只记哪些看过（`notices_read`）。
+- **评价**：按案件编号存在设置项 `case_feedback`，不改案件内容。
+- **版本**：打包时生成 `version.json`，与正在运行的编号比较；桌面版没有更新服务器，如实说明要重新安装。
+- **删除**：网页版与桌面端均真正删除会话与关联消息（桌面端调用 Rust `delete_session` 清理 `messages` 与 `sessions`，不留空记录）。清空资料不动规则、产品、模型接入和界面设置。
+
+### 10.10 使用前同意
+- [consent.ts](../src/core/consent.ts)：分“在本机记录”和“发给模型”两项，存在设置项 `health_consent`，同时记下当时同意的服务地址。服务地址变了就重新问。
+- 没同意发送时，`ClientWorkspace` 直接不用模型，走本机识别。语音仍是单独一项同意。
+- “换下一位”会清掉同意，下一位要重新问。
+
+### 10.11 打不开的链接与其他反馈
+- [LinkOut.tsx](../src/components/ui/LinkOut.tsx)：点击后约 1 秒，页面仍在最前面，就认为新窗口没打开，显示网址。桌面版用 Tauri 新窗口打开，失败时同样显示网址。
+- 打印、复制、下载的结果统一由 [PaperActions.tsx](../src/components/ui/PaperActions.tsx) 写出来。
+
+### 10.12 补资料往来
+- [caseExchange.ts](../src/core/caseExchange.ts)：来往存在案件的 `audit.exchanges`，桌面版经 `replace_case` 随案件信息原子保存，不用新建表。同一时间最多一份没答复的清单；撤回也留痕；核保员发送/撤回时页面给出即时轻量反馈提示。
+- **清单从哪来**（`suggestAskItems`）：先列规则引擎判断时缺的信息，再列命中的病种正式投保要带的资料，核保员可以另外写。
+- **客户答复**（`answerExchange`）：信息有变，走与后台修改相同的 `reviseCase`，修改人记为“客户本人”；只写了文字，结论不变。两种情况都退回待复核，原来的人工改判针对旧资料，恢复成系统结论。
+- **答复里的话**（`factsFromAnswers`）：交之前用本机抽取认一遍，认出新信息就填进表里请客户核对，再点一次才真正提交；不调用模型，姓名和手机号不从这里改。
+- 上传复查报告沿用 §10.10 的同意（[useConsentGate.tsx](../src/components/client/useConsentGate.tsx)）：没同意发送就只在本机识别。案件里只记文件名和识别结果。
+
+### 10.13 以后怎样会更好
+- [improvement.ts](../src/core/improvement.ts)：程序里没有写任何门槛，只决定“哪些项可以变、往哪边变、每步多少”，每一步都交给规则引擎算，结论真的变好才列出来。
+- **可以变的**：体重（每次 1 公斤，到正常 BMI 为止）、血压、空腹血糖、病情程度、肝功能、抽烟、喝酒、孕期、确诊年数。**不动的**：病名、并发症、职业、性别。
+- **怎么算更好**：依次比较结论轻重、要不要人工、加费多少、除外几项、延期多久。单项都调不到最好时，再试几项一起达到理想状态。
+- 只列真实变化后的结果，并提醒如实告知，避免变成“怎么填才能过”的提示。
+
+### 10.14 复查提醒
+- [reminders.ts](../src/core/reminders.ts)：存在设置项 `recheck_reminders`，一次咨询一个，再设就是改日子。默认日子取延期月数，没有延期则 3 个月。
+- 到期后由 `buildNotices` 生成通知。日历文件按 iCalendar 格式生成，每行不超过 75 字节，不写病名。
+
+### 10.15 家人档案
+- [family.ts](../src/core/family.ts)：存在设置项 `family_members`，按称呼区分，最多 8 份，手机号只存遮住中间四位的。
+- 对比表复用 §10.3 的 `compareProducts`，每一格就是规则引擎直接算的结果。年龄、性别、职业、身高体重、有没有生病缺一项就不给结论。
+
+### 10.16 改规则先看影响与办理情况看板
+- [ruleImpact.ts](../src/core/ruleImpact.ts)：改前、改后两套规则各算一遍，比较结论、条款和是否转人工。对象有三类：台账里同险种的旧案件；常见病（其余信息按健康成年人填）；照着这条规则造的客户，每个数值门槛取差一点、刚好、多一点三种。编辑时停手 0.35 秒后才算。
+- 保存、停用、启用、删除时的影响写进规则修改记录的 `impact`。批量导入、整库替换和重置不试算。
+- [operations.ts](../src/core/operations.ts)：看板数字由台账和评价现算，没有预置数据。点里写结论的字，因为“延期”和“转人工”的颜色接近，色觉异常的人分不清。
+
+### 10.17 v1.3.0 评审收尾与桌面端验证（2026-12-18）
+- **自动化测试（302 / 302 全通过）**：前端 Vitest **28 套 294 项** + Rust Cargo **8 项**（新增 `replace_case_updates_atomically_and_preserves_id_and_created_at` 与 `delete_session_removes_session_and_cascades_messages`）。
+- **桌面端打包**：`npm run tauri:build` 构建产出 `src-tauri/target/release/bundle/nsis/UnderLens_1.3.0_x64-setup.exe`（**8.77 MiB**），`cargo check` 0 warning。

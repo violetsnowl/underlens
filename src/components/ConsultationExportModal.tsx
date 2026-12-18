@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { buildConsultDocument, consultDocumentToText } from '@/core/consultDocument';
 import { customerRuleDescription, customerRuleTitle, explainDecisionForCustomer } from '@/core/customerExplain';
 import { formatFactsSummary } from '@/core/reportContract';
 import type {
@@ -9,11 +10,15 @@ import type {
 } from '@/core/types';
 import { getConclusionPlate, getProductPlate } from './plate/palettes';
 import { Plate } from './plate/Plate';
+import { PaperActions } from './ui/PaperActions';
 import { PaperDesk } from './ui/PaperDesk';
 
 interface ConsultationExportModalProps {
   open: boolean;
   onClose: () => void;
+  /** 已入台账的编号与时间 */
+  caseNo: string;
+  createdAt: string;
   product: ProductRecord;
   facts: CustomerFacts;
   decision: UnderwritingDecision;
@@ -21,9 +26,15 @@ interface ConsultationExportModalProps {
   onSaveSalesCard: (card: SalesCardConfig) => Promise<void>;
 }
 
+function escapeHtml(raw: string): string {
+  return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 export function ConsultationExportModal({
   open,
   onClose,
+  caseNo,
+  createdAt,
   product,
   facts,
   decision,
@@ -37,7 +48,6 @@ export function ConsultationExportModal({
   const [cardDraft, setCardDraft] = useState<SalesCardConfig>(salesCard);
   const [editingCard, setEditingCard] = useState(false);
   const [cardSaved, setCardSaved] = useState(false);
-  const [copied, setCopied] = useState(false);
   const sheetRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -46,102 +56,47 @@ export function ConsultationExportModal({
 
   if (!open) return null;
 
-  // 不展示结论时，抬头的图也不能泄露结论，改用产品自己的字
-  const plate = includeConclusion
-    ? getConclusionPlate(decision.finalConclusion)
-    : getProductPlate(product);
+  // 不展示结论时，抬头的图和底色都不能泄露结论，改用产品自己的字和颜色
+  const plate = includeConclusion ? getConclusionPlate(decision.finalConclusion) : getProductPlate(product);
   const { palette } = plate;
-  const { reviewReasons } = explainDecisionForCustomer(decision);
+  const explain = explainDecisionForCustomer(decision);
+  const shareDoc = buildConsultDocument({
+    caseNo,
+    createdAt,
+    product,
+    facts,
+    decision,
+    include: {
+      conclusion: includeConclusion,
+      science: includePopCards,
+      docs: includeDocList,
+      salesCard: includeSalesCard,
+    },
+    salesCard: cardDraft,
+  });
 
-  const buildShareText = (): string => {
-    const lines: string[] = [
-      `【核镜 UnderLens · 预核保参考咨询单】`,
-      `咨询产品：${product.name}（${product.code} / ${product.productType}）`,
-      `核保要素：${formatFactsSummary(facts)}`,
-    ];
-
-    if (includeConclusion) {
-      lines.push(
-        '',
-        `一、预核保参考结论：${decision.finalConclusion}${decision.transferToHuman ? '（建议转人工复核）' : ''}`
-      );
-      if (decision.extraRateInfo !== '-') lines.push(`· 加费信息：${decision.extraRateInfo}`);
-      if (decision.exclusionPartsText !== '-') lines.push(`· 除外部位：${decision.exclusionPartsText}`);
-      if (decision.deferMonthsInfo !== '-') lines.push(`· 延期月数：${decision.deferMonthsInfo}`);
-      if (decision.matchedRules.length > 0) {
-        lines.push('· 主要依据：');
-        for (const r of decision.matchedRules) {
-          lines.push(`  - ${customerRuleTitle(r)}：${customerRuleDescription(r)}`);
-        }
-      }
-      if (reviewReasons.length > 0) {
-        lines.push(`· 需要核保员确认：${reviewReasons.join('；')}`);
-      }
-    }
-
-    if (includePopCards && decision.popCards.length > 0) {
-      lines.push('', '二、相关健康异常医学科普');
-      for (const c of decision.popCards) {
-        lines.push(`· ${c.diseaseName}：${c.summary}`);
-        lines.push(`  出处：${c.authoritySource}（${c.authorityUrl || '无网址'}，更新 ${c.updatedAt}）`);
-      }
-    }
-
-    if (includeDocList && decision.requiredDocsSummary.length > 0) {
-      lines.push('', '三、正式投保建议准备资料清单');
-      for (const item of decision.requiredDocsSummary) {
-        lines.push(`· ${item.disease}：${item.docs.join('；')}`);
-        if (item.missingImpact) lines.push(`  缺失影响：${item.missingImpact}`);
-      }
-    }
-
-    lines.push('', `免责声明：${decision.disclaimer}`);
-
-    if (includeSalesCard) {
-      lines.push(
-        '',
-        '——— 专属服务顾问 ———',
-        `${cardDraft.name} · ${cardDraft.title}（${cardDraft.company}）`,
-        `电话：${cardDraft.phone} | 微信：${cardDraft.wechat}`,
-        cardDraft.slogan
-      );
-    }
-
-    return lines.join('\n');
-  };
-
-  const handleCopyText = async () => {
-    await navigator.clipboard.writeText(buildShareText());
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const handleDownloadHtml = () => {
+  const renderHtml = () => {
     const plateImage = sheetRef.current?.querySelector('canvas')?.toDataURL('image/png');
-    const htmlContent = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${product.name}-预核保咨询单</title><style>body{font-family:"Noto Sans SC","Microsoft YaHei UI",sans-serif;max-width:720px;margin:56px auto;color:#221a20;line-height:1.75;padding:0 28px;font-size:15px}header{display:flex;justify-content:space-between;align-items:flex-start;gap:32px;border-bottom:2px solid #221a20;padding-bottom:28px;margin-bottom:24px}h1,h2{font-family:"Noto Serif SC","Source Han Serif SC","SimSun",serif;font-weight:900}h1{font-size:34px;line-height:1.2;margin:20px 0 0}h2{font-size:22px;margin:40px 0 12px}header img{width:168px;height:168px;flex-shrink:0}.box{border-bottom:1px solid #d5d2d1;padding:4px 0 14px;margin:0 0 14px}.card{background:${palette.ground};padding:22px 26px;margin-top:40px}.muted{color:#665f63;font-size:13px}</style></head><body><header><div><strong>核镜 UnderLens</strong><h1>预核保参考咨询单</h1></div>${plateImage ? `<img src="${plateImage}" alt="点阵图，图里是「${plate.glyph}」字">` : ''}</header><p><strong>咨询产品：</strong>${product.name}（${product.code} / ${product.productType}）<br><strong>核保要素：</strong>${formatFactsSummary(facts)}</p>${
+    const metaLine = [caseNo && `编号：${escapeHtml(caseNo)}`, createdAt && `时间：${escapeHtml(createdAt)}`]
+      .filter(Boolean)
+      .join(' ｜ ');
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${escapeHtml(product.name)}-预核保参考咨询单</title><style>body{font-family:"Noto Sans SC","Microsoft YaHei UI",sans-serif;max-width:720px;margin:56px auto;color:#221a20;line-height:1.75;padding:0 28px;font-size:15px}header{display:flex;justify-content:space-between;align-items:flex-start;gap:32px;border-bottom:2px solid #221a20;padding-bottom:28px;margin-bottom:24px}h1,h2{font-family:"Noto Serif SC","Source Han Serif SC","SimSun",serif;font-weight:900}h1{font-size:34px;line-height:1.2;margin:20px 0 0}h2{font-size:22px;margin:40px 0 12px}header img{width:168px;height:168px;flex-shrink:0}.box{border-bottom:1px solid #d5d2d1;padding:4px 0 14px;margin:0 0 14px}.card{background:${palette.ground};padding:22px 26px;margin-top:40px}.muted{color:#665f63;font-size:13px}</style></head><body><header><div><strong>核镜 UnderLens</strong><h1>预核保参考咨询单</h1>${metaLine ? `<p class="muted">${metaLine}</p>` : ''}</div>${plateImage ? `<img src="${plateImage}" alt="点阵图，图里是「${escapeHtml(plate.glyph)}」字">` : ''}</header><p><strong>咨询产品：</strong>${escapeHtml(product.name)}（${escapeHtml(product.code)} / ${escapeHtml(product.productType)}）<br><strong>核保要素：</strong>${escapeHtml(formatFactsSummary(facts))}</p>${
       includeConclusion
-        ? `<h2>预核保参考结论</h2><div class="box"><p><strong>结论：</strong>${decision.finalConclusion}${decision.transferToHuman ? '（建议转人工核保）' : ''}</p><p>加费：${decision.extraRateInfo} ｜ 除外：${decision.exclusionPartsText} ｜ 延期：${decision.deferMonthsInfo}</p><ul>${decision.matchedRules.map((r) => `<li><strong>${customerRuleTitle(r)}</strong>：${customerRuleDescription(r)}</li>`).join('')}</ul>${reviewReasons.length > 0 ? `<p>需要核保员确认：${reviewReasons.join('；')}</p>` : ''}</div>`
+        ? `<h2>参考结论</h2><div class="box"><p><strong>结论：</strong>${escapeHtml(decision.finalConclusion)}${decision.transferToHuman ? '（需要核保员确认）' : ''}</p><p>${escapeHtml(explain.meaning)}</p><p>加费：${escapeHtml(decision.extraRateInfo)} ｜ 除外：${escapeHtml(decision.exclusionPartsText)} ｜ 延期：${escapeHtml(decision.deferMonthsInfo)}</p>${decision.matchedRules.length > 0 ? `<ul>${decision.matchedRules.map((r) => `<li><strong>${escapeHtml(customerRuleTitle(r))}</strong>：${escapeHtml(customerRuleDescription(r))}</li>`).join('')}</ul>` : ''}${explain.reviewReasons.length > 0 ? `<p>需要核保员确认：${escapeHtml(explain.reviewReasons.join('；'))}</p>` : ''}<p class="muted">下一步：${escapeHtml(explain.nextStep)}</p></div>`
         : ''
     }${
       includePopCards && decision.popCards.length > 0
-        ? `<h2>医学科普说明</h2>${decision.popCards.map((c) => `<div class="box"><strong>${c.diseaseName}</strong><p>${c.summary}</p><div class="muted">来源：${c.authoritySource}（${c.authorityUrl}，更新 ${c.updatedAt}）</div></div>`).join('')}`
+        ? `<h2>这些指标是什么意思</h2>${decision.popCards.map((c) => `<div class="box"><strong>${escapeHtml(c.diseaseName)}</strong><p>${escapeHtml(c.summary)}</p><div class="muted">来源：${escapeHtml(c.authoritySource)}${c.authorityUrl ? `（${escapeHtml(c.authorityUrl)}）` : ''}，更新于 ${escapeHtml(c.updatedAt)}</div></div>`).join('')}`
         : ''
     }${
       includeDocList && decision.requiredDocsSummary.length > 0
-        ? `<h2>正式投保建议准备资料</h2>${decision.requiredDocsSummary.map((d) => `<div class="box"><strong>${d.disease}</strong><ul>${d.docs.map((x) => `<li>${x}</li>`).join('')}</ul><div class="muted">缺失影响：${d.missingImpact}</div></div>`).join('')}`
+        ? `<h2>正式投保建议准备的资料</h2>${decision.requiredDocsSummary.map((d) => `<div class="box"><strong>${escapeHtml(d.disease)}</strong><ul>${d.docs.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul><div class="muted">缺失影响：${escapeHtml(d.missingImpact)}</div></div>`).join('')}`
         : ''
-    }<p class="muted">免责声明：${decision.disclaimer}</p>${
+    }<p class="muted">免责声明：${escapeHtml(decision.disclaimer)} 本咨询单不是保险合同，也不产生正式承保效力。</p>${
       includeSalesCard
-        ? `<div class="card"><strong>${cardDraft.name}</strong> · ${cardDraft.title}（${cardDraft.company}）<br>电话：${cardDraft.phone} ｜ 微信：${cardDraft.wechat}<br><span class="muted">${cardDraft.slogan}</span></div>`
+        ? `<div class="card"><strong>${escapeHtml(cardDraft.name)}</strong> · ${escapeHtml(cardDraft.title)}（${escapeHtml(cardDraft.company)}）<br>电话：${escapeHtml(cardDraft.phone)} ｜ 微信：${escapeHtml(cardDraft.wechat)}<br><span class="muted">${escapeHtml(cardDraft.slogan)}</span></div>`
         : ''
     }</body></html>`;
-    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `UnderLens-预核保咨询单-${product.code}.html`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const options = [
@@ -238,15 +193,15 @@ export function ConsultationExportModal({
           </div>
 
           <div className="mt-4 flex shrink-0 flex-col items-start gap-2.5 border-t border-[var(--line)] pt-5">
-            <button type="button" onClick={() => window.print()} className="btn btn-solid">
-              打印或存为 PDF
-            </button>
-            <button type="button" onClick={handleCopyText} className="btn" aria-live="polite">
-              {copied ? '已复制，去粘贴吧' : '复制文字版'}
-            </button>
-            <button type="button" onClick={handleDownloadHtml} className="btn">
-              下载图文版
-            </button>
+            <PaperActions
+              printLabel="打印或存为 PDF"
+              text={consultDocumentToText(shareDoc)}
+              file={{
+                label: '下载图文版',
+                name: `UnderLens-预核保咨询单-${product.code}${caseNo ? `-${caseNo}` : ''}.html`,
+                render: renderHtml,
+              }}
+            />
           </div>
         </>
       }
@@ -263,6 +218,11 @@ export function ConsultationExportModal({
               <br />
               参考咨询单
             </h1>
+            {(caseNo || createdAt) && (
+              <p className="mt-3 text-fine text-[var(--ink-2)]">
+                {[caseNo && `编号 ${caseNo}`, createdAt].filter(Boolean).join(' · ')}
+              </p>
+            )}
           </div>
           <div className="aspect-square w-[clamp(124px,13.5vw,190px)] shrink-0">
             <Plate
@@ -289,8 +249,9 @@ export function ConsultationExportModal({
             <h2 className="t-section">参考结论</h2>
             <p className="mt-2 text-lede font-semibold">
               {decision.finalConclusion}
-              {decision.transferToHuman && '，建议转人工核保'}
+              {decision.transferToHuman && '，需要核保员确认'}
             </p>
+            <p className="mt-1.5">{explain.meaning}</p>
             <dl className="mt-3 grid grid-cols-[5.2em_1fr] gap-y-1.5">
               <dt className="text-[var(--ink-2)]">加费信息</dt>
               <dd>{decision.extraRateInfo}</dd>
@@ -308,11 +269,12 @@ export function ConsultationExportModal({
                 <p>{customerRuleDescription(r)}</p>
               </div>
             ))}
-            {reviewReasons.length > 0 && (
+            {explain.reviewReasons.length > 0 && (
               <p className="print-keep-together mt-3 border-t border-[var(--line)] pt-3">
-                需要核保员确认：{reviewReasons.join('；')}
+                需要核保员确认：{explain.reviewReasons.join('；')}
               </p>
             )}
+            <p className="mt-3 text-note text-[var(--ink-2)]">下一步：{explain.nextStep}</p>
           </section>
         )}
 
@@ -351,7 +313,7 @@ export function ConsultationExportModal({
         )}
 
         <p className="mt-10 border-t border-[var(--line)] pt-4 text-fine text-[var(--ink-2)]">
-          免责声明：{decision.disclaimer}
+          免责声明：{decision.disclaimer} 本咨询单不是保险合同，也不产生正式承保效力。
         </p>
 
         {includeSalesCard && (
