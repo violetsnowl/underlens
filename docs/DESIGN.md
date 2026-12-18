@@ -2,7 +2,7 @@
 
 > **课程背景**：《保险运营程序设计与实践》模块 3 · Vibe Coding 实践（瑞泰人寿保险有限公司命题）  
 > **文档性质**：课程交付物 ③ · 系统架构与详细设计文档  
-> **适用版本**：v1.2（Tauri 2.12.1 + React 19 + TypeScript + Rust / SQLite）  
+> **适用版本**：v1.2.0（Tauri 2.12.1 + React 19 + TypeScript + Rust / SQLite）  
 > **最后更新**：2026-12-16
 
 ---
@@ -26,8 +26,8 @@
 ```mermaid
 flowchart TD
     subgraph UI["表现层 src/components/"]
-        CUI["客户端三幕视图：选品 / 问询 / 确认卡 / 结论 / 咨询单"]
-        AUI["核保后台四栏：概览点阵 / 规则库与编辑器 / 产品管理 / 复核台与17+4报告"]
+        CUI["客户端视图：选品 / 问询 / 确认卡 / 结论 / 咨询单 / 独立医学科普页"]
+        AUI["核保后台五栏：概览点阵 / 规则库与编辑器 / 产品管理 / 复核台与17+4报告 / 医学知识库"]
         MUI["模型接入抽屉：ProviderSwitchDrawer + ModelComboBox + SelectMenu"]
     end
 
@@ -95,7 +95,7 @@ underlens/
 ├── src/
 │   ├── App.tsx                  # 顶层双端壳层、全局数据状态与模型抽屉挂载
 │   ├── index.css                # 视觉令牌（--u / --rail-pad / --rail）、组件样式与 @media print 隔离
-│   ├── core/                    # 纯 TypeScript 确定性核心领域层（含 18 套 Vitest 单测）
+│   ├── core/                    # 纯 TypeScript 确定性核心领域层（含 19 套 Vitest 单测）
 │   │   ├── types.ts             # 全系统领域模型与 IPC 契约类型
 │   │   ├── seedData.ts          # 静态种子数据加载与官方体检报告真值基准
 │   │   ├── dsl.ts               # 20 字段确定性 DSL 解析、序列化与自然语言预览
@@ -122,7 +122,7 @@ underlens/
 │   │   ├── repository.ts        # Tauri IPC / Web localStorage 持久化仓库抽象
 │   │   ├── aiClient.ts          # OpenAI-Compatible 客户端、/models 拉取、思考块剥离与回退兜底
 │   │   └── pdfExamParser.ts     # pdfjs-dist 离线文本提取与前 4 页高清图渲染
-│   └── components/              # 纯表现层（客户三幕、后台四栏、色盲检查图点阵引擎、纸面浮层）
+│   └── components/              # 纯表现层（客户三幕、医学科普、后台五栏、色盲检查图点阵引擎、纸面浮层）
 ├── src-tauri/
 │   ├── tauri.conf.json          # Tauri 2 应用配置与 Windows NSIS 安装包配置
 │   └── src/
@@ -248,7 +248,7 @@ CREATE TABLE IF NOT EXISTS rules (
 );
 CREATE INDEX IF NOT EXISTS idx_rules_prod_enabled ON rules(product_type, enabled, priority);
 
--- 3. 13 种疾病精细决策树与科普知识库表
+-- 3. 21 种疾病精细决策树与科普知识库表（13 棵课程追问树 + 8 棵项目组追问树）
 CREATE TABLE IF NOT EXISTS disease_trees (
     disease_id TEXT PRIMARY KEY,
     category TEXT NOT NULL,
@@ -343,7 +343,7 @@ CREATE TABLE IF NOT EXISTS app_settings (
 ```
 
 ### 3.3 幂等灌库与历史数据库无损迁移
-- **编译期内嵌种子**：Rust 通过 `include_str!("../../data/rules_cleaned.json")` 与 `include_str!("../../data/disease_trees.json")` 将清洗基线直接编译进可执行文件，无需额外随包分发外部数据目录，首次启动时按表行数幂等初始化。
+- **编译期内嵌种子与老库同步**：Rust 通过 `include_str!("../../data/rules_cleaned.json")`、`include_str!("../../data/disease_trees.json")` 与 `include_str!("../../data/disease_trees_extra.json")` 将基线资产直接编译进可执行文件，无需额外随包分发外部数据目录；规则与产品首次启动按表行数幂等灌入，21 棵疾病追问树每次启动通过 `sync_seed_diseases` 幂等 UPSERT 同步（老库升级时自动补齐新增树并刷新权威出处）。
 - **Schema 自动迁移**：`migrate_ai_providers_schema` 通过 `PRAGMA table_info(ai_providers)` 检查旧库中 `temperature` 的 `NOT NULL` 约束及 `reasoning_effort` 列缺失情况，在事务内执行建新表 → 全量拷数 → 删旧重命名，确保已存有用户 API Key 的老数据库零数据丢失平滑升级。
 
 ---
@@ -356,7 +356,7 @@ CREATE TABLE IF NOT EXISTS app_settings (
 | :--- | :--- | :--- |
 | **启动引导** | `db_bootstrap` | 无参 → 一次性返回全量 `products / rules / diseaseTrees / providers / settings / cases` |
 | **产品目录** | `list_products`、`upsert_product`、`delete_product` | 产品列表查询、新增/更新、按 ID 删除 |
-| **规则库热管理** | `list_rules`、`upsert_rule`、`toggle_rule`、`delete_rule`、`replace_all_rules`、`import_rules_merge`、`reset_rules_to_seed` | 规则增删改查、启停开关、原子事务整库热替换、增量合并导入、重置 677 条清洗基线 |
+| **规则库热管理** | `list_rules`、`upsert_rule`、`toggle_rule`、`delete_rule`、`replace_all_rules`、`import_rules_merge`、`reset_rules_to_seed` | 规则增删改查、启停开关、原子事务整库热替换、增量合并导入、重置为 677 条清洗基线（前端触发重置时随即经 `upsert_rule` 补回 16 条扩展规则，共恢复 693 条） |
 | **会话与审计** | `list_sessions`、`upsert_session`、`list_messages`、`append_message` | 预核保会话状态快照保存、按会话 ID 读取与追加消息留痕 |
 | **核保台账** | `list_cases`、`create_case`、`update_case_review`、`delete_case` | 核保案件落库、人工复核状态/最终结论/三项条款/工单号/批注原子更新（保留 `auto_conclusion` 不变） |
 | **模型与全局设置** | `list_providers`、`upsert_provider`、`delete_provider`、`get_settings`、`save_settings` | 多网关配置持久化、激活角色与离线兜底开关保存 |
@@ -457,7 +457,7 @@ flowchart LR
 - **真 API Key 桌面端实机联调（2026-12-14，关闭离线兜底）**：接入真实 OpenAI 兼容网关（`deepseek/deepseek-v4.1-flash`），完成 `/models` 拉取（115 个模型）、连通性测试、真实上传官方 `体检报告.pdf`（精准命中 `UW-CC-007 +15%` 与 `UW-CC-010 除外脂肪肝及其并发症`，未收录异常仅留 `胰腺回声增强` 与 `QRS 时限增宽`）、高血压二级 + TI-RADS 4a + 烟酒隔离抽槽及意外险怀孕（精准命中 `UW-CC-024 除外妊娠期并发症` 且不误转人工）全部实机通过。
 - **多分辨率与打印走查**：Chrome 下完成 57 项端到端走查及 `1024×700 / 1380×880 / 1920×1080 / 2560×1370` 四档分辨率截图复测，控制台 0 error / 0 pageerror，后台顶栏对齐误差 ≤ 0.02px，1024px 规则库 0 溢出，咨询单完整分页、17+4 核保报告单页无空白尾页。
 - **千问实机回归（2026-12-14，v1.1）**：浏览器版接入阿里云百炼（文字 `qwen3.8-flash`、看报告 `qwen3.8-max`、语音 `qwen3-asr-flash`），重跑上述三个核心场景，结论与 DeepSeek 实测完全一致；语音输入用电脑合成的语音测试，约 1.5 秒出字、口语信息全部抽准（未用真人麦克风测试）。详见 §8.7。
-- **打包构建验证**：通过 `npm run typecheck`、`npm run build`、`cargo check` 与 `npm run tauri:build` 全量构建；已产出 Windows NSIS 独立安装包 `src-tauri/target/release/bundle/nsis/UnderLens_0.1.0_x64-setup.exe`（8.67 MiB，含内嵌静态 SQLite、离线字体与 PDF 解析 Worker，零外部依赖）及独立可执行程序 `src-tauri/target/release/underlens.exe`（19.37 MiB），并已通过无边框融合顶栏实机验收。Android `.apk` 打包当前暂待（已保留 Tauri 2 `mobile_entry_point` 入口宏供后续按需拓展）。
+- **打包构建验证**：通过 `npm run typecheck`、`npm run build`、`cargo check` 与 `npm run tauri:build` 全量构建；已产出基线版（`v0.1.0`，8.67 MiB，已通过无边框融合顶栏实机验收）与当前发布版 Windows NSIS 独立安装包 `src-tauri/target/release/bundle/nsis/UnderLens_1.2.0_x64-setup.exe`（8.71 MiB，含内嵌静态 SQLite、离线字体与 PDF 解析 Worker，零外部依赖）并随 `v1.2.0` Tag 发布至 GitHub Release。Android `.apk` 打包当前暂待（已保留 Tauri 2 `mobile_entry_point` 入口宏供后续按需拓展）。
 
 ---
 
@@ -489,8 +489,8 @@ flowchart LR
     E --> Z
 ```
 
-- **不覆盖人工改动**：核保师删除或修改过的补充规则不会被补回或覆盖。`rules_extra.json` 的 `superseded` 保存历次旧文本，升级时库里的规则与旧文本完全一致才更新；「重置为初始规则库」只恢复老师的 677 条。
-- **追问树**：浏览器版在 `seedData.ts` 中合并两份追问树；桌面版在 `db.rs` 新增 `seed_extra_diseases`，每次启动以 `INSERT OR IGNORE` 补入库里没有的追问树（老数据库也能拿到）。
+- **不覆盖人工改动**：核保师删除或修改过的补充规则不会被补回或覆盖。`rules_extra.json` 的 `superseded` 保存历次旧文本，升级时库里的规则与旧文本完全一致才更新；v1.2.0 起后台点击「重置为初始规则库」会一并恢复 677 条清洗基线与 16 条扩展规则（共 693 条），避免防癌险规则真空。
+- **追问树**：浏览器版在 `seedData.ts` 中合并两份追问树；桌面版在 `db.rs` 通过 `sync_seed_diseases` 统一做幂等 UPSERT（v1.2.0 由原 `seed_diseases_if_empty` + `seed_extra_diseases` 合并升级），每次启动既补齐 8 棵项目组追问树，也自动将 13 棵课程追问树的权威出处刷新为最新核对版本。
 - **规则修改记录**：存入通用设置表的 `rule_change_log` 键（JSON 数组，最新在前，上限 300 条），`App.tsx` 在新建 / 修改 / 启停 / 删除 / 导入 / 整库替换 / 重置的处理函数里统一写入，桌面版无需新表。
 - 新增设置键：`project_seed_version`、`rule_change_log`、`elder_mode`、`asr_model`、`voice_consent`。
 
@@ -609,7 +609,7 @@ flowchart TD
 
 - 对话每一轮结束时，用 `diffFacts` 比较前后要素，把变化存进消息的 `meta.factChanges`；出结论时 `buildQaSummary` 据此整理问答摘要，所以摘要只包含真实采集到的内容。
 - `UnderwritingCaseRecord.audit` 保存问答摘要、风险点、缺失项目与转人工原因。桌面版案件表没有单独的列，存取时打包进不限结构的 `facts_json`（`packAudit` / `unpackAudit`），不改表结构、不改 Rust。2026-12-16 之前的旧案件没有这部分，报告仍按原模板输出。
-- `reportDocument.ts` 定义报告内容结构，网页预览与 HTML 归档共用，避免两处各写一份。
+- `reportDocument.ts` 定义报告内容结构，网页预览与 HTML 归档共用，避免两处各写一份；提供 `includeAudit`（默认 `true`）与 `hasAuditSupplements` 判定，在 [UnderwritingReportModal.tsx](../src/components/admin/UnderwritingReportModal.tsx) 预览左侧渲染「附上审核补充（风险点 / 缺失项 / 问答摘要）」可选开关，取消勾选后打印与 HTML 归档均严格回归原始 17+4 单页模板。
 - 打印：行内不分页、表头每页重复、4 行以内的小节整体不跨页、长表可在行间分页。
 
 ### 9.3 口语、更正与大模型返回内容
@@ -639,6 +639,7 @@ flowchart TD
 
 | 测试套件 | 用例数 | v1.2 新增或变化 |
 | :--- | :---: | :--- |
+| `knowledgeBase.test.ts` | 19 | 新增：55 种医学科普与知识库、9 大系统归类、讲解词、规则映射与检索 |
 | `ruleCoverage.test.ts` | 18 | 新增：老师示例、规则与疾病关联、五种转人工原因、全部疾病不自相矛盾 |
 | `caseAudit.test.ts` | 12 | 新增：问答摘要、17+4 字段、按需出现的小节、审核补充打印开关、HTML 转义、桌面端存取 |
 | `spokenText.test.ts` | 18 | 新增：中文数字、客户更正、家人与他人病史、停药时间与确诊时间、TI-RADS 与职业类别区分 |
