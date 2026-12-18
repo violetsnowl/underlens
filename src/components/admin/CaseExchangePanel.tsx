@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { openExchange, suggestAskItems } from '@/core/caseExchange';
 import type { DiseaseTreeRecord, RuleRecord, UnderwritingCaseRecord } from '@/core/types';
 
@@ -27,20 +27,29 @@ export function CaseExchangePanel({ record, rules, diseaseTrees, reviewerName, o
   const [extra, setExtra] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    setFeedback(null);
+    setWriting(false);
+    setPicked([]);
+    setExtra('');
+    setNote('');
+  }, [record.caseNo]);
 
   const items = [...picked, ...extra.split(/\n|；/).map((s) => s.trim())].filter(Boolean);
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<void>, okText: string) => {
     setBusy(true);
-    setError('');
+    setFeedback(null);
     try {
       await action();
       setWriting(false);
       setPicked([]);
       setExtra('');
       setNote('');
+      setFeedback({ ok: true, text: okText });
     } catch (err) {
-      setError(`没能保存：${err instanceof Error ? err.message : String(err)}`);
+      setFeedback({ ok: false, text: `没能保存：${err instanceof Error ? err.message : String(err)}` });
     } finally {
       setBusy(false);
     }
@@ -51,7 +60,14 @@ export function CaseExchangePanel({ record, rules, diseaseTrees, reviewerName, o
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h3 className="t-section">补资料</h3>
         {!open && !writing && (
-          <button type="button" className="link" onClick={() => setWriting(true)}>
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              setFeedback(null);
+              setWriting(true);
+            }}
+          >
             请客户补资料
           </button>
         )}
@@ -66,8 +82,13 @@ export function CaseExchangePanel({ record, rules, diseaseTrees, reviewerName, o
             ))}
           </ol>
           {open.note && <p className="mt-2 text-[var(--ink-2)]">{open.note}</p>}
-          <button type="button" className="link mt-3" disabled={busy} onClick={() => void run(onWithdraw)}>
-            不用补了，撤回
+          <button
+            type="button"
+            className="link mt-3"
+            disabled={busy}
+            onClick={() => void run(onWithdraw, '已撤回本次补资料要求。')}
+          >
+            {busy ? '撤回中…' : '不用补了，撤回'}
           </button>
         </div>
       )}
@@ -115,9 +136,15 @@ export function CaseExchangePanel({ record, rules, diseaseTrees, reviewerName, o
               type="button"
               className="btn btn-solid"
               disabled={busy || items.length === 0}
-              onClick={() => void run(() => onAsk({ items: Array.from(new Set(items)), note, by: reviewerName }))}
+              onClick={() => {
+                const unique = Array.from(new Set(items));
+                void run(
+                  () => onAsk({ items: unique, note, by: reviewerName }),
+                  `已发送给客户（共 ${unique.length} 项），客户可在「我的 → 补资料」中查看并答复。`
+                );
+              }}
             >
-              发给客户{items.length > 0 && `（${items.length} 项）`}
+              {busy ? '发送中…' : `发给客户${items.length > 0 ? `（${items.length} 项）` : ''}`}
             </button>
             <button type="button" className="link" onClick={() => setWriting(false)}>
               取消
@@ -125,9 +152,9 @@ export function CaseExchangePanel({ record, rules, diseaseTrees, reviewerName, o
           </div>
         </div>
       )}
-      {error && (
-        <p role="alert" className="note mt-3">
-          {error}
+      {feedback && (
+        <p role={feedback.ok ? 'status' : 'alert'} className="note rise mt-3" data-ok={feedback.ok}>
+          {feedback.text}
         </p>
       )}
 

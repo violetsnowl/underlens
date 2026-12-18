@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { buildConsultDocument, consultDocumentToText } from '@/core/consultDocument';
-import { renderFormHtml } from '@/core/formDocument';
+import { customerRuleDescription, customerRuleTitle, explainDecisionForCustomer } from '@/core/customerExplain';
+import { formatFactsSummary } from '@/core/reportContract';
 import type {
   CustomerFacts,
   ProductRecord,
@@ -8,14 +9,14 @@ import type {
   UnderwritingDecision,
 } from '@/core/types';
 import { getConclusionPlate, getProductPlate } from './plate/palettes';
-import { FormSheet } from './ui/FormSheet';
+import { Plate } from './plate/Plate';
 import { PaperActions } from './ui/PaperActions';
 import { PaperDesk } from './ui/PaperDesk';
 
 interface ConsultationExportModalProps {
   open: boolean;
   onClose: () => void;
-  /** 已入台账的编号与时间，写进意见书抬头 */
+  /** 已入台账的编号与时间 */
   caseNo: string;
   createdAt: string;
   product: ProductRecord;
@@ -23,6 +24,10 @@ interface ConsultationExportModalProps {
   decision: UnderwritingDecision;
   salesCard: SalesCardConfig;
   onSaveSalesCard: (card: SalesCardConfig) => Promise<void>;
+}
+
+function escapeHtml(raw: string): string {
+  return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 export function ConsultationExportModal({
@@ -43,6 +48,7 @@ export function ConsultationExportModal({
   const [cardDraft, setCardDraft] = useState<SalesCardConfig>(salesCard);
   const [editingCard, setEditingCard] = useState(false);
   const [cardSaved, setCardSaved] = useState(false);
+  const sheetRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (open) setCardDraft(salesCard);
@@ -50,9 +56,11 @@ export function ConsultationExportModal({
 
   if (!open) return null;
 
-  // 不展示结论时，底色也不能泄露结论，改用产品自己的颜色
-  const { palette } = includeConclusion ? getConclusionPlate(decision.finalConclusion) : getProductPlate(product);
-  const doc = buildConsultDocument({
+  // 不展示结论时，抬头的图和底色都不能泄露结论，改用产品自己的字和颜色
+  const plate = includeConclusion ? getConclusionPlate(decision.finalConclusion) : getProductPlate(product);
+  const { palette } = plate;
+  const explain = explainDecisionForCustomer(decision);
+  const shareDoc = buildConsultDocument({
     caseNo,
     createdAt,
     product,
@@ -66,6 +74,30 @@ export function ConsultationExportModal({
     },
     salesCard: cardDraft,
   });
+
+  const renderHtml = () => {
+    const plateImage = sheetRef.current?.querySelector('canvas')?.toDataURL('image/png');
+    const metaLine = [caseNo && `编号：${escapeHtml(caseNo)}`, createdAt && `时间：${escapeHtml(createdAt)}`]
+      .filter(Boolean)
+      .join(' ｜ ');
+    return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${escapeHtml(product.name)}-预核保参考咨询单</title><style>body{font-family:"Noto Sans SC","Microsoft YaHei UI",sans-serif;max-width:720px;margin:56px auto;color:#221a20;line-height:1.75;padding:0 28px;font-size:15px}header{display:flex;justify-content:space-between;align-items:flex-start;gap:32px;border-bottom:2px solid #221a20;padding-bottom:28px;margin-bottom:24px}h1,h2{font-family:"Noto Serif SC","Source Han Serif SC","SimSun",serif;font-weight:900}h1{font-size:34px;line-height:1.2;margin:20px 0 0}h2{font-size:22px;margin:40px 0 12px}header img{width:168px;height:168px;flex-shrink:0}.box{border-bottom:1px solid #d5d2d1;padding:4px 0 14px;margin:0 0 14px}.card{background:${palette.ground};padding:22px 26px;margin-top:40px}.muted{color:#665f63;font-size:13px}</style></head><body><header><div><strong>核镜 UnderLens</strong><h1>预核保参考咨询单</h1>${metaLine ? `<p class="muted">${metaLine}</p>` : ''}</div>${plateImage ? `<img src="${plateImage}" alt="点阵图，图里是「${escapeHtml(plate.glyph)}」字">` : ''}</header><p><strong>咨询产品：</strong>${escapeHtml(product.name)}（${escapeHtml(product.code)} / ${escapeHtml(product.productType)}）<br><strong>核保要素：</strong>${escapeHtml(formatFactsSummary(facts))}</p>${
+      includeConclusion
+        ? `<h2>参考结论</h2><div class="box"><p><strong>结论：</strong>${escapeHtml(decision.finalConclusion)}${decision.transferToHuman ? '（需要核保员确认）' : ''}</p><p>${escapeHtml(explain.meaning)}</p><p>加费：${escapeHtml(decision.extraRateInfo)} ｜ 除外：${escapeHtml(decision.exclusionPartsText)} ｜ 延期：${escapeHtml(decision.deferMonthsInfo)}</p>${decision.matchedRules.length > 0 ? `<ul>${decision.matchedRules.map((r) => `<li><strong>${escapeHtml(customerRuleTitle(r))}</strong>：${escapeHtml(customerRuleDescription(r))}</li>`).join('')}</ul>` : ''}${explain.reviewReasons.length > 0 ? `<p>需要核保员确认：${escapeHtml(explain.reviewReasons.join('；'))}</p>` : ''}<p class="muted">下一步：${escapeHtml(explain.nextStep)}</p></div>`
+        : ''
+    }${
+      includePopCards && decision.popCards.length > 0
+        ? `<h2>这些指标是什么意思</h2>${decision.popCards.map((c) => `<div class="box"><strong>${escapeHtml(c.diseaseName)}</strong><p>${escapeHtml(c.summary)}</p><div class="muted">来源：${escapeHtml(c.authoritySource)}${c.authorityUrl ? `（${escapeHtml(c.authorityUrl)}）` : ''}，更新于 ${escapeHtml(c.updatedAt)}</div></div>`).join('')}`
+        : ''
+    }${
+      includeDocList && decision.requiredDocsSummary.length > 0
+        ? `<h2>正式投保建议准备的资料</h2>${decision.requiredDocsSummary.map((d) => `<div class="box"><strong>${escapeHtml(d.disease)}</strong><ul>${d.docs.map((x) => `<li>${escapeHtml(x)}</li>`).join('')}</ul><div class="muted">缺失影响：${escapeHtml(d.missingImpact)}</div></div>`).join('')}`
+        : ''
+    }<p class="muted">免责声明：${escapeHtml(decision.disclaimer)} 本咨询单不是保险合同，也不产生正式承保效力。</p>${
+      includeSalesCard
+        ? `<div class="card"><strong>${escapeHtml(cardDraft.name)}</strong> · ${escapeHtml(cardDraft.title)}（${escapeHtml(cardDraft.company)}）<br>电话：${escapeHtml(cardDraft.phone)} ｜ 微信：${escapeHtml(cardDraft.wechat)}<br><span class="muted">${escapeHtml(cardDraft.slogan)}</span></div>`
+        : ''
+    }</body></html>`;
+  };
 
   const options = [
     { label: '参考结论与依据', checked: includeConclusion, onChange: setIncludeConclusion },
@@ -95,8 +127,8 @@ export function ConsultationExportModal({
   return (
     <PaperDesk
       ground={palette.ground}
-      title="咨询意见书"
-      note="勾上想给客户看的，成稿会跟着变。"
+      title="咨询单"
+      note="勾上想给客户看的，右边就是成稿。"
       closeText="回到结论"
       onClose={onClose}
       controls={
@@ -163,18 +195,146 @@ export function ConsultationExportModal({
           <div className="mt-4 flex shrink-0 flex-col items-start gap-2.5 border-t border-[var(--line)] pt-5">
             <PaperActions
               printLabel="打印或存为 PDF"
-              text={consultDocumentToText(doc)}
+              text={consultDocumentToText(shareDoc)}
               file={{
-                label: '下载网页版',
-                name: `预核保咨询意见书-${product.code}-${caseNo}.html`,
-                render: () => renderFormHtml(doc, `${product.name}-预核保咨询意见书`),
+                label: '下载图文版',
+                name: `UnderLens-预核保咨询单-${product.code}${caseNo ? `-${caseNo}` : ''}.html`,
+                render: renderHtml,
               }}
             />
           </div>
         </>
       }
     >
-      <FormSheet doc={doc} />
+      <article
+        ref={sheetRef}
+        className="print-report-sheet paper mx-auto max-w-[calc(794*var(--u))] px-[clamp(28px,4vw,64px)] pb-15 pt-13 text-body leading-[1.75] print:[zoom:0.88]"
+      >
+        <header className="flex items-start justify-between gap-6 border-b-2 border-ink pb-7">
+          <div className="min-w-0">
+            <p className="font-serif text-sub font-black">核镜 UnderLens</p>
+            <h1 className="t-display mt-8 whitespace-nowrap text-[clamp(26px,3.1vw,38px)]">
+              预核保
+              <br />
+              参考咨询单
+            </h1>
+            {(caseNo || createdAt) && (
+              <p className="mt-3 text-fine text-[var(--ink-2)]">
+                {[caseNo && `编号 ${caseNo}`, createdAt].filter(Boolean).join(' · ')}
+              </p>
+            )}
+          </div>
+          <div className="aspect-square w-[clamp(124px,13.5vw,190px)] shrink-0">
+            <Plate
+              palette={palette}
+              glyph={plate.glyph}
+              grain={1.7}
+              minRatio={4}
+              label={`点阵图，图里是「${plate.glyph}」字`}
+            />
+          </div>
+        </header>
+
+        <dl className="mt-6 grid grid-cols-[5.2em_1fr] gap-y-1.5">
+          <dt className="text-[var(--ink-2)]">咨询产品</dt>
+          <dd>
+            {product.name}（{product.productType}，{product.code}）
+          </dd>
+          <dt className="text-[var(--ink-2)]">核保要素</dt>
+          <dd>{formatFactsSummary(facts)}</dd>
+        </dl>
+
+        {includeConclusion && (
+          <section className="mt-10">
+            <h2 className="t-section">参考结论</h2>
+            <p className="mt-2 text-lede font-semibold">
+              {decision.finalConclusion}
+              {decision.transferToHuman && '，需要核保员确认'}
+            </p>
+            <p className="mt-1.5">{explain.meaning}</p>
+            <dl className="mt-3 grid grid-cols-[5.2em_1fr] gap-y-1.5">
+              <dt className="text-[var(--ink-2)]">加费信息</dt>
+              <dd>{decision.extraRateInfo}</dd>
+              <dt className="text-[var(--ink-2)]">除外部位</dt>
+              <dd>{decision.exclusionPartsText}</dd>
+              <dt className="text-[var(--ink-2)]">延期月数</dt>
+              <dd>{decision.deferMonthsInfo}</dd>
+            </dl>
+            {decision.matchedRules.map((r) => (
+              <div
+                key={r.ruleCode}
+                className="print-keep-together mt-3 border-t border-[var(--line)] pt-3"
+              >
+                <p className="font-semibold">{customerRuleTitle(r)}</p>
+                <p>{customerRuleDescription(r)}</p>
+              </div>
+            ))}
+            {explain.reviewReasons.length > 0 && (
+              <p className="print-keep-together mt-3 border-t border-[var(--line)] pt-3">
+                需要核保员确认：{explain.reviewReasons.join('；')}
+              </p>
+            )}
+            <p className="mt-3 text-note text-[var(--ink-2)]">下一步：{explain.nextStep}</p>
+          </section>
+        )}
+
+        {includePopCards && decision.popCards.length > 0 && (
+          <section className="mt-10">
+            <h2 className="t-section">这些指标是什么意思</h2>
+            {decision.popCards.map((c) => (
+              <div
+                key={c.diseaseName}
+                className="print-keep-together mt-3 border-t border-[var(--line)] pt-3 first-of-type:border-t-0"
+              >
+                <p className="font-semibold">{c.diseaseName}</p>
+                <p>{c.summary}</p>
+                <p className="text-note text-[var(--ink-2)]">
+                  来源：{c.authoritySource}，更新于 {c.updatedAt}
+                </p>
+              </div>
+            ))}
+          </section>
+        )}
+
+        {includeDocList && decision.requiredDocsSummary.length > 0 && (
+          <section className="mt-10">
+            <h2 className="t-section">正式投保建议准备的资料</h2>
+            {decision.requiredDocsSummary.map((d) => (
+              <div
+                key={d.disease}
+                className="print-keep-together mt-3 border-t border-[var(--line)] pt-3 first-of-type:border-t-0"
+              >
+                <p className="font-semibold">{d.disease}</p>
+                <p>{d.docs.join('；')}</p>
+                <p className="text-note text-[var(--ink-2)]">缺失影响：{d.missingImpact}</p>
+              </div>
+            ))}
+          </section>
+        )}
+
+        <p className="mt-10 border-t border-[var(--line)] pt-4 text-fine text-[var(--ink-2)]">
+          免责声明：{decision.disclaimer} 本咨询单不是保险合同，也不产生正式承保效力。
+        </p>
+
+        {includeSalesCard && (
+          <div
+            className="print-keep-together mt-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-3 px-7 py-6 [print-color-adjust:exact]"
+            style={{ backgroundColor: palette.ground }}
+          >
+            <div>
+              <p className="font-serif text-[calc(26*var(--u))] font-black leading-tight">{cardDraft.name}</p>
+              <p className="mt-1.5">
+                {cardDraft.title}，{cardDraft.company}
+              </p>
+              <p className="text-note">{cardDraft.slogan}</p>
+            </div>
+            <div className="text-right">
+              <p>电话 {cardDraft.phone}</p>
+              <p>微信 {cardDraft.wechat}</p>
+            </div>
+          </div>
+        )}
+      </article>
     </PaperDesk>
   );
 }

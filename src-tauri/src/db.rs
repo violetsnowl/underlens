@@ -1209,6 +1209,20 @@ pub fn append_message(state: State<DbState>, message: MessageRecord) -> Result<M
     Ok(MessageRecord { created_at: ts, ..message })
 }
 
+fn apply_delete_session(conn: &Connection, session_id: &str) -> Result<(), String> {
+    conn.execute("DELETE FROM messages WHERE session_id = ?1", params![session_id])
+        .map_err(|e| e.to_string())?;
+    conn.execute("DELETE FROM sessions WHERE id = ?1", params![session_id])
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn delete_session(state: State<DbState>, session_id: String) -> Result<(), String> {
+    let conn = state.0.lock().map_err(|e| e.to_string())?;
+    apply_delete_session(&conn, &session_id)
+}
+
 #[tauri::command]
 pub fn list_cases(state: State<DbState>) -> Result<Vec<UnderwritingCaseRecord>, String> {
     let conn = state.0.lock().map_err(|e| e.to_string())?;
@@ -1302,6 +1316,105 @@ fn apply_case_review(conn: &Connection, review: &CaseReviewUpdate) -> Result<(),
         return Err("未找到该核保案件，复核结果没有保存".to_string());
     }
     Ok(())
+}
+
+fn apply_replace_case(
+    conn: &Connection,
+    record: &UnderwritingCaseRecord,
+) -> Result<UnderwritingCaseRecord, String> {
+    let updated_at = if record.updated_at.trim().is_empty() {
+        now_iso()
+    } else {
+        record.updated_at.clone()
+    };
+    let facts_json = serde_json::to_string(&record.facts).map_err(|e| e.to_string())?;
+    let matched_json = serde_json::to_string(&record.matched_rules).map_err(|e| e.to_string())?;
+    let anomalies_json = serde_json::to_string(&record.unmatched_anomalies).map_err(|e| e.to_string())?;
+
+    let updated = if let Some(case_id) = record.id {
+        conn.execute(
+            "UPDATE underwriting_cases
+             SET customer_name=?1, customer_phone_masked=?2, auto_conclusion=?3, final_conclusion=?4,
+                 facts_summary=?5, facts_json=?6, exclusion_parts=?7, extra_rate_info=?8, defer_months_info=?9,
+                 transfer_to_human=?10, work_order_no=?11, matched_rule_codes=?12, matched_rules_json=?13,
+                 unmatched_anomalies_json=?14, disclaimer=?15, review_status=?16, reviewer_name=?17,
+                 review_note=?18, updated_at=?19
+             WHERE id=?20",
+            params![
+                record.customer_name,
+                record.customer_phone_masked,
+                record.auto_conclusion,
+                record.final_conclusion,
+                record.facts_summary,
+                facts_json,
+                record.exclusion_parts,
+                record.extra_rate_info,
+                record.defer_months_info,
+                if record.transfer_to_human { 1 } else { 0 },
+                record.work_order_no,
+                record.matched_rule_codes,
+                matched_json,
+                anomalies_json,
+                record.disclaimer,
+                record.review_status,
+                record.reviewer_name,
+                record.review_note,
+                updated_at,
+                case_id,
+            ],
+        )
+        .map_err(|e| e.to_string())?
+    } else {
+        conn.execute(
+            "UPDATE underwriting_cases
+             SET customer_name=?1, customer_phone_masked=?2, auto_conclusion=?3, final_conclusion=?4,
+                 facts_summary=?5, facts_json=?6, exclusion_parts=?7, extra_rate_info=?8, defer_months_info=?9,
+                 transfer_to_human=?10, work_order_no=?11, matched_rule_codes=?12, matched_rules_json=?13,
+                 unmatched_anomalies_json=?14, disclaimer=?15, review_status=?16, reviewer_name=?17,
+                 review_note=?18, updated_at=?19
+             WHERE case_no=?20",
+            params![
+                record.customer_name,
+                record.customer_phone_masked,
+                record.auto_conclusion,
+                record.final_conclusion,
+                record.facts_summary,
+                facts_json,
+                record.exclusion_parts,
+                record.extra_rate_info,
+                record.defer_months_info,
+                if record.transfer_to_human { 1 } else { 0 },
+                record.work_order_no,
+                record.matched_rule_codes,
+                matched_json,
+                anomalies_json,
+                record.disclaimer,
+                record.review_status,
+                record.reviewer_name,
+                record.review_note,
+                updated_at,
+                record.case_no,
+            ],
+        )
+        .map_err(|e| e.to_string())?
+    };
+
+    if updated == 0 {
+        return Err("未找到该核保案件，修改结果没有保存".to_string());
+    }
+
+    let mut saved = record.clone();
+    saved.updated_at = updated_at;
+    Ok(saved)
+}
+
+#[tauri::command]
+pub fn replace_case(
+    state: State<DbState>,
+    record: UnderwritingCaseRecord,
+) -> Result<UnderwritingCaseRecord, String> {
+    let conn = state.0.lock().map_err(|e| e.to_string())?;
+    apply_replace_case(&conn, &record)
 }
 
 #[tauri::command]
@@ -1532,5 +1645,157 @@ mod tests {
             payload["authority_source"].as_str().unwrap_or(""),
             "中华医学会呼吸病学分会感染学组等《中国成人支气管扩张症诊断与治疗专家共识》，中华结核和呼吸杂志 2021年44卷4期"
         );
+    }
+
+    #[test]
+    fn replace_case_updates_atomically_and_preserves_id_and_created_at() {
+        let conn = Connection::open_in_memory().expect("open");
+        conn.execute_batch(
+            "CREATE TABLE underwriting_cases (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                case_no TEXT UNIQUE NOT NULL,
+                session_id TEXT NOT NULL,
+                task_id TEXT NOT NULL,
+                customer_name TEXT NOT NULL,
+                customer_phone_masked TEXT NOT NULL,
+                product_name TEXT NOT NULL,
+                product_code TEXT NOT NULL,
+                product_type TEXT NOT NULL,
+                auto_conclusion TEXT NOT NULL,
+                final_conclusion TEXT NOT NULL,
+                facts_summary TEXT NOT NULL,
+                facts_json TEXT NOT NULL,
+                exclusion_parts TEXT NOT NULL DEFAULT '-',
+                extra_rate_info TEXT NOT NULL DEFAULT '-',
+                defer_months_info TEXT NOT NULL DEFAULT '-',
+                transfer_to_human INTEGER NOT NULL DEFAULT 0,
+                work_order_no TEXT NOT NULL DEFAULT '-',
+                matched_rule_codes TEXT NOT NULL DEFAULT '-',
+                matched_rules_json TEXT NOT NULL DEFAULT '[]',
+                unmatched_anomalies_json TEXT NOT NULL DEFAULT '[]',
+                disclaimer TEXT NOT NULL,
+                review_status TEXT NOT NULL DEFAULT '待复核',
+                reviewer_name TEXT NOT NULL DEFAULT '',
+                review_note TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );",
+        )
+        .expect("schema");
+        conn.execute(
+            "INSERT INTO underwriting_cases (
+                case_no, session_id, task_id, customer_name, customer_phone_masked,
+                product_name, product_code, product_type, auto_conclusion, final_conclusion,
+                facts_summary, facts_json, exclusion_parts, extra_rate_info, defer_months_info,
+                transfer_to_human, work_order_no, matched_rule_codes, matched_rules_json,
+                unmatched_anomalies_json, disclaimer, review_status, reviewer_name, review_note,
+                created_at, updated_at
+            ) VALUES (
+                'UW-100','S-1','T-1','张三','138****0001',
+                '安心健康保2024','HEALTH-001','健康险','转人工','转人工',
+                '旧要素','{}','-','-','-',
+                1,'-','-','[]','[]','免责声明','待复核','','',
+                '2026-12-16 09:00:00','2026-12-16 09:00:00'
+            )",
+            [],
+        )
+        .expect("insert 1");
+        let first_id = conn.last_insert_rowid();
+        conn.execute(
+            "INSERT INTO underwriting_cases (
+                case_no, session_id, task_id, customer_name, customer_phone_masked,
+                product_name, product_code, product_type, auto_conclusion, final_conclusion,
+                facts_summary, facts_json, exclusion_parts, extra_rate_info, defer_months_info,
+                transfer_to_human, work_order_no, matched_rule_codes, matched_rules_json,
+                unmatched_anomalies_json, disclaimer, review_status, reviewer_name, review_note,
+                created_at, updated_at
+            ) VALUES (
+                'UW-101','S-2','T-2','李四','139****0002',
+                '安心健康保2024','HEALTH-001','健康险','标准体承保','标准体承保',
+                '正常','{}','-','-','-',
+                0,'-','-','[]','[]','免责声明','待复核','','',
+                '2026-12-16 10:00:00','2026-12-16 10:00:00'
+            )",
+            [],
+        )
+        .expect("insert 2");
+
+        let mut revised = query_cases(&conn)
+            .expect("query")
+            .into_iter()
+            .find(|c| c.id == Some(first_id))
+            .expect("find first");
+        revised.auto_conclusion = "除外责任".to_string();
+        revised.final_conclusion = "除外责任".to_string();
+        revised.exclusion_parts = "高血压及其并发症".to_string();
+        revised.transfer_to_human = false;
+        revised.facts_summary = "补全血压 148/94".to_string();
+        revised.facts = serde_json::json!({ "systolicBp": 148, "diastolicBp": 94 });
+        revised.updated_at = "2026-12-17 15:30:00".to_string();
+
+        let returned = apply_replace_case(&conn, &revised).expect("replace");
+        assert_eq!(returned.id, Some(first_id));
+        assert_eq!(returned.created_at, "2026-12-16 09:00:00");
+        assert_eq!(returned.updated_at, "2026-12-17 15:30:00");
+
+        let ordered = query_cases(&conn).expect("query after");
+        // 排序仍按原 id 降序，不会把修改过的旧案顶到第一条
+        assert_eq!(ordered[0].case_no, "UW-101");
+        assert_eq!(ordered[1].case_no, "UW-100");
+        assert_eq!(ordered[1].id, Some(first_id));
+        assert_eq!(ordered[1].final_conclusion, "除外责任");
+        assert_eq!(ordered[1].exclusion_parts, "高血压及其并发症");
+        assert_eq!(ordered[1].created_at, "2026-12-16 09:00:00");
+        assert_eq!(ordered[1].updated_at, "2026-12-17 15:30:00");
+        assert!(!ordered[1].transfer_to_human);
+
+        let mut missing = revised.clone();
+        missing.id = Some(first_id + 999);
+        assert!(apply_replace_case(&conn, &missing).is_err());
+    }
+
+    #[test]
+    fn delete_session_removes_session_and_cascades_messages() {
+        let conn = Connection::open_in_memory().expect("open");
+        conn.execute_batch(
+            "PRAGMA foreign_keys = ON;
+             CREATE TABLE sessions (
+                id TEXT PRIMARY KEY,
+                product_code TEXT NOT NULL,
+                product_name TEXT NOT NULL,
+                product_type TEXT NOT NULL,
+                customer_name TEXT NOT NULL DEFAULT '匿名客户',
+                customer_phone TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'collecting',
+                turn_count INTEGER NOT NULL DEFAULT 0,
+                facts_json TEXT NOT NULL DEFAULT '{}',
+                state_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE TABLE messages (
+                id TEXT PRIMARY KEY,
+                session_id TEXT NOT NULL,
+                role TEXT NOT NULL,
+                content TEXT NOT NULL,
+                meta_json TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL,
+                FOREIGN KEY(session_id) REFERENCES sessions(id) ON DELETE CASCADE
+            );
+            INSERT INTO sessions VALUES ('S-1','P1','产品','寿险','张三','','collecting',1,'{}','{}','2026-12-17','2026-12-17');
+            INSERT INTO sessions VALUES ('S-2','P1','产品','寿险','李四','','collecting',1,'{}','{}','2026-12-17','2026-12-17');
+            INSERT INTO messages VALUES ('M-1','S-1','user','敏感健康信息','{}','2026-12-17');
+            INSERT INTO messages VALUES ('M-2','S-2','user','保留消息','{}','2026-12-17');",
+        )
+        .expect("seed");
+
+        apply_delete_session(&conn, "S-1").expect("delete S-1");
+
+        let s_left: i64 = conn.query_row("SELECT COUNT(*) FROM sessions WHERE id = 'S-1'", [], |r| r.get(0)).expect("s");
+        let m_left: i64 = conn.query_row("SELECT COUNT(*) FROM messages WHERE session_id = 'S-1'", [], |r| r.get(0)).expect("m");
+        let other_m: i64 = conn.query_row("SELECT COUNT(*) FROM messages WHERE session_id = 'S-2'", [], |r| r.get(0)).expect("other");
+        assert_eq!(s_left, 0);
+        assert_eq!(m_left, 0);
+        assert_eq!(other_m, 1);
     }
 }

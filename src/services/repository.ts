@@ -257,18 +257,10 @@ export const repository = {
     return saved;
   },
 
-  /** 删掉一次咨询的对话和已填信息。桌面端没有删除命令，改为把内容清空、打上已删除标记 */
+  /** 彻底删除一次咨询的会话与全部消息（桌面端经 Rust 原子清理 SQLite，不留空记录） */
   async deleteSession(sessionId: string): Promise<void> {
     if (isTauriRuntime()) {
-      const target = (await invoke<SessionRecord[]>('list_sessions')).find((s) => s.id === sessionId);
-      for (const m of await invoke<MessageRecord[]>('list_messages', { sessionId })) {
-        await invoke('append_message', { message: { ...m, content: '', meta: {} } });
-      }
-      if (target) {
-        await invoke('upsert_session', {
-          session: { ...target, customerName: '', customerPhone: '', status: 'deleted', facts: {}, state: {} },
-        });
-      }
+      await invoke('delete_session', { sessionId });
       return;
     }
     writeLocal(LS_KEYS.sessions, readLocal(LS_KEYS.sessions, () => [] as SessionRecord[]).filter((s) => s.id !== sessionId));
@@ -291,24 +283,18 @@ export const repository = {
   },
 
   /**
-   * 后台改了客户信息并重新核保：整条替换，编号不变。
-   * 桌面端没有单独的更新命令，用“删旧存新”实现；存新失败时把旧记录放回去，不丢案件。
+   * 后台改了客户信息或客户补资料后重新核保：按原主键原子更新，编号、ID 与创建时间均不变。
    */
   async reviseCase(previous: UnderwritingCaseRecord, next: UnderwritingCaseRecord): Promise<UnderwritingCaseRecord> {
+    const merged: UnderwritingCaseRecord = { ...next, id: previous.id, createdAt: previous.createdAt };
     if (isTauriRuntime()) {
-      await invoke('delete_case', { caseId: previous.id });
-      try {
-        return unpackAudit(await invoke<UnderwritingCaseRecord>('create_case', { record: packAudit(next) }));
-      } catch (err) {
-        await invoke('create_case', { record: packAudit(previous) });
-        throw err;
-      }
+      return unpackAudit(await invoke<UnderwritingCaseRecord>('replace_case', { record: packAudit(merged) }));
     }
     const list = readLocal(LS_KEYS.cases, () => [] as UnderwritingCaseRecord[]).map((c) =>
-      c.id === previous.id ? next : c
+      c.id === previous.id ? merged : c
     );
     writeLocal(LS_KEYS.cases, list);
-    return next;
+    return merged;
   },
 
   async updateCaseReview(review: CaseReviewUpdate): Promise<void> {

@@ -95,40 +95,40 @@ export function renderFormBody(doc: FormDocument): string {
   ].join('\n');
 }
 
-/** 保单式版式：抬头、编号、分节色条、细线表格、签字栏。单位用 px，打印时按 A4 收紧 */
+/** 白底黑灰单证样式（中性墨黑灰，避开蓝色）：用于结构化 HTML 单证生成与兼容测试 */
 export const FORM_CSS = `
-.form-doc { box-sizing: border-box; color: #16202b; background: #fff; font: 13px/1.6 "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "SimSun", sans-serif; font-variant-numeric: normal; counter-reset: part; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.form-doc { box-sizing: border-box; color: #171717; background: #fff; font: 13px/1.6 "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "SimSun", sans-serif; font-variant-numeric: normal; counter-reset: part; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .form-doc * { box-sizing: border-box; }
-.form-doc header { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px 24px; padding-bottom: 14px; border-bottom: 3px double #1d4358; }
-.form-doc .issuer { color: #1d4358; font-size: 14px; font-weight: 700; }
+.form-doc header { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 4px 24px; padding-bottom: 14px; border-bottom: 2px solid #262626; }
+.form-doc .issuer { color: #171717; font-size: 14px; font-weight: 700; }
 .form-doc header dl { margin: 0; font-size: 12px; text-align: right; }
 .form-doc header dl div { display: flex; justify-content: flex-end; gap: 8px; }
-.form-doc header dt { color: #56646f; }
+.form-doc header dt { color: #525252; }
 .form-doc header dd { margin: 0; }
-.form-doc h1 { grid-column: 1 / -1; margin: 14px 0 0; color: #16202b; font-size: 24px; font-weight: 700; letter-spacing: 6px; line-height: 1.3; text-align: center; text-indent: 6px; }
-.form-doc header p { grid-column: 1 / -1; margin: 2px 0 0; color: #56646f; font-size: 12px; text-align: center; }
-.form-doc h2 { counter-increment: part; margin: 18px 0 0; padding: 5px 10px; border: 1px solid #7d8f9b; border-bottom: 0; background: #dfe8ed; color: #1d4358; font-size: 14px; font-weight: 700; line-height: 1.5; break-after: avoid; }
+.form-doc h1 { grid-column: 1 / -1; margin: 14px 0 0; color: #171717; font-size: 24px; font-weight: 700; letter-spacing: 6px; line-height: 1.3; text-align: center; text-indent: 6px; }
+.form-doc header p { grid-column: 1 / -1; margin: 2px 0 0; color: #525252; font-size: 12px; text-align: center; }
+.form-doc h2 { counter-increment: part; margin: 18px 0 0; padding: 5px 10px; border: 1px solid #a3a3a3; border-bottom: 0; background: #f5f5f5; color: #171717; font-size: 14px; font-weight: 700; line-height: 1.5; break-after: avoid; }
 .form-doc h2::before { content: counter(part, cjk-ideographic) "、"; }
 .form-doc table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.form-doc th, .form-doc td { border: 1px solid #7d8f9b; padding: 7px 10px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-.form-doc th { background: #f1f5f7; font-weight: 700; text-align: center; }
-.form-doc td.lbl { background: #f1f5f7; font-weight: 700; }
-.form-doc td.strong { color: #1d4358; font-size: 15px; font-weight: 700; }
+.form-doc th, .form-doc td { border: 1px solid #a3a3a3; padding: 7px 10px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.form-doc th { background: #f5f5f5; font-weight: 700; text-align: center; }
+.form-doc td.lbl { background: #fafafa; font-weight: 700; }
+.form-doc td.strong { color: #171717; font-size: 15px; font-weight: 700; }
 .form-doc td.has-cells { padding: 0; }
-.form-doc .cells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: #c3cdd4; }
+.form-doc .cells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: #d4d4d4; }
 .form-doc .cells div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; background: #fff; }
 .form-doc .cells div:last-child:nth-child(3n + 1) { grid-column: span 3; justify-content: flex-start; }
 .form-doc .cells div:last-child:nth-child(3n + 2) { grid-column: span 2; justify-content: flex-start; }
-.form-doc .cells span { flex-shrink: 0; color: #56646f; }
+.form-doc .cells span { flex-shrink: 0; color: #525252; }
 .form-doc .cells b { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
 .form-doc .cells div:last-child:nth-child(3n + 1) b, .form-doc .cells div:last-child:nth-child(3n + 2) b { text-align: left; }
-.form-doc ol { margin: 0; list-style: decimal; padding: 8px 12px 8px 32px; border: 1px solid #7d8f9b; }
+.form-doc ol { margin: 0; list-style: decimal; padding: 8px 12px 8px 32px; border: 1px solid #a3a3a3; }
 .form-doc li { padding: 1px 0; }
 .form-doc .sign { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 36px; margin-top: 26px; }
 .form-doc .sign div { display: flex; align-items: flex-end; gap: 8px; }
 .form-doc .sign span { flex-shrink: 0; }
-.form-doc .sign i { flex: 1; height: 24px; border-bottom: 1px solid #16202b; }
-.form-doc footer { margin-top: 20px; padding-top: 8px; border-top: 1px solid #7d8f9b; color: #56646f; font-size: 11px; }
+.form-doc .sign i { flex: 1; height: 24px; border-bottom: 1px solid #171717; }
+.form-doc footer { margin-top: 20px; padding-top: 8px; border-top: 1px solid #a3a3a3; color: #525252; font-size: 11px; }
 .form-doc thead { display: table-header-group; }
 .form-doc tr, .form-doc .keep, .form-doc .cells div { break-inside: avoid; }
 @media print {
@@ -167,7 +167,7 @@ export function renderFormHtml(doc: FormDocument, fileTitle: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${escapeHtml(fileTitle)}</title>
 <style>
-@page { size: A4; margin: 14mm; @bottom-right { content: "第 " counter(page) " 页，共 " counter(pages) " 页"; color: #56646f; font: 10px "Microsoft YaHei", sans-serif; } }
+@page { size: A4; margin: 14mm; @bottom-right { content: "第 " counter(page) " 页，共 " counter(pages) " 页"; color: #525252; font: 10px "Microsoft YaHei", sans-serif; } }
 body { margin: 0; background: #fff; }
 .form-doc { max-width: 794px; margin: 0 auto; padding: 32px 36px; }
 @media print { .form-doc { max-width: none; padding: 0; } }

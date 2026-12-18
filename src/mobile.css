@@ -611,7 +611,8 @@
     overflow: visible;
   }
 
-  .form-sheet {
+  .form-sheet,
+  .report-sheet {
     min-width: 0;
     min-height: 0;
     padding: 20px 12px;

@@ -1974,7 +1974,7 @@
 
     @bottom-right {
       content: "第 " counter(page) " 页，共 " counter(pages) " 页";
-      color: #56646f;
+      color: #525252;
       font: 10px "Microsoft YaHei", sans-serif;
     }
   }
@@ -2033,5 +2033,26 @@
 
   .print-report-sheet h2 {
     break-after: avoid;
+  }
+
+  /* 核保审核报告打印时收紧字号与行距，常见案件一到两页排完 */
+  .report-sheet {
+    font-size: 12px !important;
+    line-height: 1.5 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .report-sheet h1 {
+    margin-bottom: 12px;
+  }
+
+  .report-sheet h2 {
+    margin: 12px 0 6px;
+  }
+
+  .report-sheet th,
+  .report-sheet td {
+    padding: 4px 8px;
   }
 }
