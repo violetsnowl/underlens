@@ -1,4 +1,4 @@
-# 核镜 UnderLens 测试包启动程序
+# 核镜 UnderLens 免安装版启动程序
 # 只用 Windows 自带功能在本机打开一个网页服务（127.0.0.1，外部电脑访问不到），关掉窗口即停止。
 $ErrorActionPreference = 'Stop'
 $appDir = Join-Path $PSScriptRoot 'web'
@@ -75,7 +75,7 @@ function Send-Request($ctx) {
 }
 
 Write-Host ''
-Write-Host '  核镜 UnderLens 测试版' -ForegroundColor Green
+Write-Host '  核镜 UnderLens' -ForegroundColor Green
 Write-Host ''
 
 $listener = $null
@@ -104,7 +104,7 @@ if (-not $key) {
 }
 Write-Host ''
 Write-Host "  网址：$url"
-Write-Host '  测试期间请不要关这个窗口；测完直接关掉即可。'
+Write-Host '  使用期间请不要关这个窗口；用完直接关掉即可。'
 Write-Host ''
 
 # 语音和朗读在 Chrome、Edge 里最稳定，优先用它们打开

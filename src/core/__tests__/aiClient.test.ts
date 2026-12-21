@@ -359,4 +359,90 @@ describe('AI 客户端安全防线、思考模型兼容与模型拉取', () => {
     const kept = await talkToModel({ diseases: ['高血压'], removedDiseases: ['高血压'] }, '高血压还在吃药', before);
     expect(kept.facts.diseases).toContain('高血压');
   });
+
+  it('客户单答“没有”时，不会把已登记的疾病撤掉；上一问会一并告诉模型', async () => {
+    const before = mergeCustomerFacts(createInitialFacts(), { diseases: ['高血压'], onMedication: '是' });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      mockJsonResponse({ choices: [{ message: { content: '{"removedDiseases":["高血压"],"hasMedicalHistory":false}' } }] })
+    );
+    const { factsPatch } = await extractSlotsWithProvider({
+      profile: makeProfile(), offlineFallbackEnabled: true, userText: '没有', currentFacts: before, productName: '定期寿险家庭版', rules: ALL_RULES,
+      lastQuestion: '是否有并发症？',
+    });
+    expect(mergeCustomerFacts(before, factsPatch)).toMatchObject({ diseases: ['高血压'], hasMedicalHistory: true });
+    expect(String(fetchSpy.mock.calls.at(-1)![1]!.body)).toContain('是否有并发症？');
+  });
+
+  async function readExam(reply: unknown, text: string) {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockJsonResponse({ choices: [{ message: { content: JSON.stringify(reply) } }] }));
+    return extractExamReportWithProvider({
+      profile: makeProfile(), offlineFallbackEnabled: true, fileName: 'r.png', extractedPdfText: text, pageImagesBase64: [], rules: ALL_RULES,
+    });
+  }
+
+  it('报告里的结节分级和大小会带进案件，同一处异常不再重复报“未收录”', async () => {
+    const { factsPatch } = await readExam(
+      { diseases: ['甲状腺结节'], tiRadsGrade: 3, noduleMaxDiameterMm: 8, diseaseSeverity: '轻度', rawAnomalies: ['甲状腺结节，TI-RADS 3 类，最大径 8 mm'] },
+      ''
+    );
+    expect(factsPatch).toMatchObject({ diseases: ['甲状腺结节'], tiRadsGrade: 3, noduleMaxDiameterMm: 8 });
+    expect(factsPatch.diseaseSeverity).toBeUndefined();
+    const facts = mergeCustomerFacts(createInitialFacts(), { ...factsPatch, age: 35, gender: '女', occupationClass: 1, heightCm: 163, weightKg: 55, smoking: '否', drinking: '否' });
+    const decision = evaluateUnderwriting({ productType: '重疾险', facts, rules: ALL_RULES });
+    expect(decision.finalConclusion).toBe('除外责任');
+    expect(decision.transferToHuman).toBe(false);
+
+    // 演示样本 2 实测：模型有时把参考范围和箭头一起抄进来，仍是同一条血压读数
+    const bp = await readExam(
+      {
+        diseases: ['高血压'], systolicBp: 160, diastolicBp: 100, onMedication: '是', hasComplications: '否',
+        rawAnomalies: [
+          '体重指数（BMI）28.1，参考范围18.5-23.9，提示↑', '收缩压 160 mmHg，参考范围90-139，提示↑',
+          '舒张压 100 mmHg，参考范围60-89，提示↑', '高血压 2 级（160/100 mmHg），正在服药，无并发症', '体重指数偏高',
+        ],
+      },
+      ''
+    );
+    const bpFacts = mergeCustomerFacts(createInitialFacts(), { ...bp.factsPatch, age: 38, gender: '男', occupationClass: 1, heightCm: 182, weightKg: 93, smoking: '否', drinking: '否' });
+    const bpDecision = evaluateUnderwriting({ productType: '寿险', facts: bpFacts, rules: ALL_RULES });
+    expect(bpDecision).toMatchObject({ finalConclusion: '加费承保', extraRateTotal: 20, transferToHuman: false, unmatchedAnomalies: [] });
+
+    const sugar = '空腹血糖 6.6 mmol/L，参考范围3.9-6.1，提示↑';
+    const sugarFacts = mergeCustomerFacts(bpFacts, { diseases: ['糖尿病'], fastingGlucose: 6.6, rawAnomalies: [sugar] });
+    expect(evaluateUnderwriting({ productType: '寿险', facts: sugarFacts, rules: ALL_RULES }).unmatchedAnomalies).not.toContain(sugar);
+  });
+
+  it('报告里没有查出疾病时，不采用模型给的服药、并发症和分级', async () => {
+    const { factsPatch } = await readExam({ heightCm: 170, diseases: [], onMedication: '否', hasComplications: '否', tiRadsGrade: 1, rawAnomalies: [] }, '身高 170');
+    expect(factsPatch).toMatchObject({ heightCm: 170 });
+    for (const key of ['onMedication', 'hasComplications', 'tiRadsGrade'] as const) expect(factsPatch[key]).toBeUndefined();
+  });
+
+  it('上传的不是体检报告时直说没读到，不写成解析完成', async () => {
+    expect((await readExam({ diseases: [], rawAnomalies: [], examHighlights: [] }, '')).reviewNotice).toContain('没有读到体检信息');
+    expect((await readExam({ heightCm: 170 }, '')).reviewNotice).toBeUndefined();
+  });
+
+  it('报告同时写了已登记疾病和规则库没有的异常时，后者仍转人工', () => {
+    const facts = mergeCustomerFacts(createInitialFacts(), {
+      age: 35, gender: '女', occupationClass: 1, heightCm: 163, weightKg: 55, smoking: '否', drinking: '否',
+      diseases: ['甲状腺结节'], tiRadsGrade: 3, noduleMaxDiameterMm: 8, rawAnomalies: ['甲状腺结节', '胰腺回声增强'],
+    });
+    const decision = evaluateUnderwriting({ productType: '重疾险', facts, rules: ALL_RULES });
+    expect(decision.transferToHuman).toBe(true);
+    expect(decision.transferReasons.join()).toContain('胰腺回声增强');
+
+    // 血压、血糖读数后面夹带了别的病，或者血压偏低，都不能当成普通读数略过
+    const reading = { ...facts, systolicBp: 160, diastolicBp: 100, fastingGlucose: 6.6, diseases: ['高血压'] };
+    for (const text of ['血压 160/100 mmHg，左心室肥厚', '收缩压 160 mmHg，提示左心室肥厚', '收缩压 85 mmHg，参考范围90-139，提示↓', '空腹血糖受损 6.6 mmol/L']) {
+      const kept = evaluateUnderwriting({ productType: '寿险', facts: { ...reading, rawAnomalies: [text] }, rules: ALL_RULES });
+      expect(kept.unmatchedAnomalies, text).toEqual([text]);
+    }
+  });
+
+  it('职业类别以项目的职业表为准，家人的病不算本人的', async () => {
+    const { facts } = await talkToModel({ occupationName: '护士', occupationClass: 2, diseases: [] }, '我是护士，我妈有糖尿病，我查过血糖没事');
+    expect(facts.occupationClass).toBe(3);
+    expect(facts.diseases).toEqual([]);
+  });
 });

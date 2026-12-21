@@ -28,7 +28,8 @@ OUT = ROOT.parent / "核镜测试包"
 ZIP = ROOT.parent / "核镜测试包.zip"
 TEAM_ZIP = ROOT.parent / "核镜队友包（含密钥，勿公开）.zip"
 KEY_NAME = "在这里粘贴密钥.txt"
-SECRET = re.compile(rb"sk-(?:ws-)?[A-Za-z0-9]{20,}")
+# 新格式的密钥中间带点号和连字符；前面不能是字母数字，避免误认 CSS 里的 mask- 之类
+SECRET = re.compile(rb"(?<![A-Za-z0-9])sk-[A-Za-z0-9_\-.]{20,}")
 # 与 start.ps1 读取密钥的规则一致：跳过 # 开头的说明行
 KEY_LINE = re.compile(r"^(?!\s*#).*sk-[A-Za-z0-9_\-.]{16,}", re.M)
 

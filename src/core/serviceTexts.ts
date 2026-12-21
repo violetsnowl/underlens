@@ -125,6 +125,15 @@ export const DISCLAIMER_SECTIONS: TextSection[] = [
 /** 每一版给使用者看的变化，最新的在前 */
 export const RELEASE_NOTES: Array<{ version: string; date: string; items: string[] }> = [
   {
+    version: '1.3.1',
+    date: '2026-12-21',
+    items: [
+      '说话认得更准：长辈的称呼、口语里的数字、家人得的病分得更清',
+      '上传病历也能识别；报告里的结节分级、大小和用药情况会一起带出来',
+      '没有风险点的核保报告也会写明“没有需要标注的疾病或异常指标”',
+    ],
+  },
+  {
     version: '1.3.0',
     date: '2026-12-17',
     items: [

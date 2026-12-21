@@ -10,7 +10,7 @@
 ## 1. 给接棒组员的一页速览（项目现状快照）
 
 ### 1.1 项目现在做到哪了？
-> 本节是 12 月 14 日交接时的快照，之后的变化见本节末尾的 C（v1.1）、D（v1.2）及 [CHANGE_LOG.md](./CHANGE_LOG.md) 的 v1.3.0 记录：现在已合入 `main` 结项发布 `v1.3.0`——6 款产品、891 条规则、21 棵追问树、前后端 302 项测试（Vitest 28 套 294 项 + Rust Cargo 8 项）；Windows 安装程序 `UnderLens_1.3.0_x64-setup.exe`（8.77 MiB）已重新打包并随 `v1.3.0` Tag 正式发布至 GitHub Release。
+> 本节是 12 月 14 日交接时的快照，之后的变化见本节末尾的 C（v1.1）、D（v1.2）及 [CHANGE_LOG.md](./CHANGE_LOG.md) 的 v1.3.0 记录：现在已合入 `main` 结项发布 `v1.3.0`——6 款产品、891 条规则、21 棵追问树、前后端 302 项测试（Vitest 28 套 294 项 + Rust Cargo 8 项）；Windows 安装程序 `UnderLens_1.3.0_x64-setup.exe`（8.77 MiB）已重新打包并随 `v1.3.0` Tag 正式发布至 GitHub Release。12 月 21 日又合入 `v1.3.1`（抽取准确率实测与报告识别改进，见 §6 Milestone 7）。
 
 截至 **2026-12-14**，本项目的主干开发、视觉体系重做、真 API Key 实机联调、Windows 安装包打包与课程核心文档初版已全部完成并收敛至单分支 `main`（整体进度约 **95%**）：
 
@@ -37,10 +37,10 @@
 | 文档路径 | 性质 | 用途与处理方式 |
 | :--- | :---: | :--- |
 | [docs/REQUIREMENT.md](./REQUIREMENT.md) | **课程交付物 ②** | 需求规格说明书，可直接排版导出 Word / PDF 交老师 |
-| [docs/DESIGN.md](./docs/DESIGN.md) | **课程交付物 ③** | 系统设计文档（含架构图、ER 图、DDL、IPC 与测试矩阵），可直接排版导出 Word / PDF 交老师 |
+| [docs/DESIGN.md](./DESIGN.md) | **课程交付物 ③** | 系统设计文档（含架构图、ER 图、DDL、IPC 与测试矩阵），可直接排版导出 Word / PDF 交老师 |
 | [docs/PLAN.md](./PLAN.md)（本文档） | **纯组内工程文档** | 项目现状快照、工程手册、换机上手与交接清单，**不交给老师** |
 | [docs/CHANGE_LOG.md](./CHANGE_LOG.md) | **纯组内工程文档** | 88 条规则清洗审计明细与各里程碑开发留痕，供撰写答辩 PPT / 论文素材引用，**不直接交给老师** |
-| [docs/PROJECT_CHARTER.md](./docs/PROJECT_CHARTER.md) | **纯组内立项基线** | 项目立项方案、课程原始 9 份资料索引与黄金剧本基准，**不直接交给老师** |
+| [docs/PROJECT_CHARTER.md](./PROJECT_CHARTER.md) | **纯组内立项基线** | 项目立项方案、课程原始 9 份资料索引与黄金剧本基准，**不直接交给老师** |
 | [README.md](../README.md) | 仓库门面 | GitHub 仓库入口、快速启动命令与文档导航 |
 
 ### 1.3 交给小组成员接棒的清单（剩余 5% 必做 + 开放精修空间）
@@ -101,7 +101,7 @@ npm run build
 Set-Location src-tauri; cargo check; cargo test --lib; Set-Location ..
 
 # 5. 打包 Windows 独立安装程序 (.exe)
-#    产出位于 src-tauri/target/release/bundle/nsis/UnderLens_1.3.0_x64-setup.exe（8.77 MiB）
+#    产出位于 src-tauri/target/release/bundle/nsis/UnderLens_1.3.1_x64-setup.exe（8.77 MiB）
 npm run tauri:build
 
 # 6. 重跑规则清洗脚本（只读读取上级目录课程原始 Excel，平时无需运行）
@@ -222,4 +222,9 @@ python scripts/build_fonts.py
   - [x] 实机验收并合入 PR #2：陪伴小宠物、「我的」页面、助手说话风格、使用前同意、补资料往来、以后怎样会更好试算、复查提醒、家人档案、改规则影响预览、办理情况看板、手机自适应视图、198 条项目组规则（共 891 条）及右束支新口径。
   - [x] 落地评审收尾：PDF 内部核保报告与客户咨询单彻底清除蓝调回归原样式（1:1 白底黑灰官方模板 + 点阵圆盘纸面版式）、为「请客户补资料」及撤回补齐轻量状态反馈、Rust 侧补齐原子 `replace_case` 与 `delete_session`（总 IPC 29 个）；全量 302 项自动化测试（Vitest 294 + Cargo 8）全绿。
   - [x] 解决文档冲突并统一拉齐 v1.3.0 口径；构建产出 `UnderLens_1.3.0_x64-setup.exe`（8.77 MiB），推送 `main` 与 `v1.3.0` Tag 并完成 GitHub Release 正式发布。
-  - [ ] 课程提交前最后文书准备：文档导出排版、收齐 10 份核保报告成稿 PDF 与答辩演练（Android `.apk` 暂待）。
+  - [x] 课程提交前文书准备：文档导出排版、收齐 10 份核保报告成稿 PDF（随 v1.3.1 提交包完成；Android `.apk` 暂待）。
+- [ ] **Milestone 7 · 组员 v1.3.1 合入、提交前复核与桌面端补包（2026-12-21）**：
+  - [x] 合入 v1.3.1：盲测五千问 98.7%、离线 92.5%，报告与病历识别改进，三份虚构演示样本。
+  - [x] 提交前复核：修复体检读数被误报为“规则库未收录”、报告预览小标题间距、打包脚本认不出新格式密钥，改正需求文档一处例子。
+  - [x] 补打 Windows 安装包 `UnderLens_1.3.1_x64-setup.exe`（8.77 MiB）；前端 301 项 + Rust 8 项全部通过。
+  - [ ] 真人麦克风与朗读的 8 条用例；`UW-PX-*` 规则由核保人员审核；答辩演练。

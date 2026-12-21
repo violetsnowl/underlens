@@ -27,7 +27,7 @@ const LABEL = `${CELL} font-bold bg-neutral-50`;
 function SectionTable({ section }: { section: ReportSection }) {
   return (
     <section className={keepsTogether(section) ? 'print-keep-together' : undefined}>
-      <h2 className="mt-7 mb-2.5 text-[15px] font-bold text-neutral-900 first:mt-0">{section.title}</h2>
+      <h2 className="mt-7 mb-2.5 text-[15px] font-bold text-neutral-900">{section.title}</h2>
       {section.kind === 'grid' ? (
         <table className="w-full table-fixed border-collapse border border-neutral-400">
           <colgroup>

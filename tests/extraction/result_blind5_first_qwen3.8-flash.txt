@@ -1,0 +1,31 @@
+抽取方式：qwen3.8-flash（大模型）+ 本地规则底盘；用例 50 条
+合计 156/158 = 98.7%
+blind5 组 156/158 = 98.7%
+
+按字段：
+  age                      14/14 = 100.0%
+  gender                   10/10 = 100.0%
+  occupationClass          13/13 = 100.0%
+  heightCm                 10/10 = 100.0%
+  weightKg                 13/13 = 100.0%
+  smoking                  10/10 = 100.0%
+  drinking                 9/9 = 100.0%
+  hasMedicalHistory        5/5 = 100.0%
+  onMedication             11/11 = 100.0%
+  hasComplications         3/3 = 100.0%
+  systolicBp               6/6 = 100.0%
+  diastolicBp              6/6 = 100.0%
+  fastingGlucose           3/3 = 100.0%
+  tiRadsGrade              3/3 = 100.0%
+  noduleMaxDiameterMm      2/2 = 100.0%
+  hbvStatus                1/1 = 100.0%
+  liverFunctionNormal      2/2 = 100.0%
+  diseaseSeverity          3/3 = 100.0%
+  diagnosisYears           2/2 = 100.0%
+  isPregnant               2/2 = 100.0%
+  pregnancyComplications   1/1 = 100.0%
+  diseases                 27/29 = 93.1%
+
+抽错的：
+  G20【家人病史】diseases：应为 （无），抽到 乙肝
+  G28【疾病指标】diseases：应为 （无），抽到 不明原因肝功能异常

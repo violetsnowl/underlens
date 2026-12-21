@@ -216,13 +216,13 @@ export function extractFactsFromUserText(
   }
 
   // 5) 吸烟 / 饮酒：“戒了”“都不沾”“不抽”按不吸烟、不饮酒
-  const neither = /不烟不酒|无烟酒|烟酒[^，,。；;]{0,3}不沾|^都?不沾$/.test(trimmed);
+  const neither = /不烟不酒|无烟酒|烟酒[^，,。；;]{0,3}不(?:沾|碰)|^都?不沾$/.test(trimmed);
   if (neither || /(?:不|没|未)(?:吸烟|抽烟|抽(?!血|筋|搐|查))|无吸烟|戒烟|烟(?:也|都|已经|早)?戒/.test(trimmed)) {
     patch.smoking = '否';
   } else if (/吸烟|抽[^，,。；;血]{0,4}烟|烟龄|^(?:会|一直)?抽(?:一?点)?$|^抽了\d+多?年/.test(trimmed)) {
     patch.smoking = '是';
   }
-  if (neither || /(?:不|没|未)(?:饮酒|喝酒|喝(?=$|[，,。；;]))|无饮酒|戒酒|酒[^，,。；;]{0,3}不喝|酒(?:也|都|已经|早)?戒/.test(trimmed)) {
+  if (neither || /(?:不|没|未)(?:饮酒|喝酒|沾酒|喝(?=$|[，,。；;]))|酒[^，,。；;]{0,2}不(?:沾|碰)|无饮酒|戒酒|酒[^，,。；;]{0,3}不喝|酒(?:也|都|已经|早)?戒/.test(trimmed)) {
     patch.drinking = '否';
   } else if (/饮酒|(?:喝|饮)[^，,。；;不]{0,4}酒|酒[^，,。；;不没戒]{0,3}喝|^喝(?:一?点)?$|(?:会|偶尔|有时候?)喝(?:一?点|一些|几杯|两杯)?(?=$|[，,。；;])/.test(trimmed)) {
     patch.drinking = '是';
@@ -254,9 +254,9 @@ export function extractFactsFromUserText(
     patch.systolicBp = Number(bpBare[1]);
     patch.diastolicBp = Number(bpBare[2]);
   }
-  const sbpMatch = /(?:收缩压|高压)\s*(?:是|有|大概|在|[:：])?\s*(\d{2,3})/.exec(trimmed);
+  const sbpMatch = /(?:收缩压|高压|上压)\s*(?:是|有|大概|在|[:：])?\s*(\d{2,3})/.exec(trimmed);
   if (sbpMatch) patch.systolicBp = Number(sbpMatch[1]);
-  const dbpMatch = /(?:舒张压|低压)\s*(?:是|有|大概|在|[:：])?\s*(\d{2,3})/.exec(trimmed);
+  const dbpMatch = /(?:舒张压|低压|下压)\s*(?:是|有|大概|在|[:：])?\s*(\d{2,3})/.exec(trimmed);
   if (dbpMatch) patch.diastolicBp = Number(dbpMatch[1]);
 
   // 7) 甲状腺结节 TI-RADS 分级、高血压分级与结节最大径
@@ -321,7 +321,7 @@ export function extractFactsFromUserText(
     patch.recentCheckNormal = '是';
   }
 
-  if (/无并发症|没有并发症|无靶器官/.test(trimmed)) {
+  if (/(?:无|没有?|未见)(?:任何|什么)?并发症|无靶器官/.test(trimmed)) {
     patch.hasComplications = '否';
   } else if (/有并发症|合并并发症|靶器官损害/.test(trimmed)) {
     patch.hasComplications = '是';
@@ -329,7 +329,7 @@ export function extractFactsFromUserText(
 
   // 9c) 正在怀孕（意外险按“是否怀孕”判断）；“没有怀孕”“以前怀孕过”不算
   const pregnantNow =
-    /(?:怀孕|妊娠|孕)(?:已经|已|有|了|大概|约)*\s*(?:\d{1,2}|[一二两三四五六七八九十几]+)\s*个?多?(?:月|周)|(?:现在|目前|正在|已经)怀孕|怀孕[了中]|孕妇/.test(trimmed) &&
+    /(?:怀孕|妊娠|孕)(?:已经|已|有|了|快|大概|约)*\s*(?:\d{1,2}|[一二两三四五六七八九十几]+)\s*个?多?(?:月|周)|(?:现在|目前|正在|已经)怀孕|怀孕[了中]|孕妇|怀着(?:孕|[一二三头]胎|宝宝|孩子)/.test(trimmed) &&
     !/(?:没有?|未|不是|以前|之前|曾经?)(?:怀孕|孕妇)/.test(trimmed);
   if (pregnantNow) {
     patch.isPregnant = '是';

@@ -38,8 +38,8 @@ export function normalizeSpokenText(text: string): string {
     .replace(/(血压|血糖|血脂|尿酸)(?:也|都|有点|有些|稍微|比较|一直)+(偏?高)/g, '$1$2');
 }
 
-const FEMALE = '妈妈?|母亲|婆婆|岳母|奶奶|姥姥|外婆|老婆|妻子|媳妇|爱人|女儿|闺女|姐姐?|妹妹?';
-const MALE = '爸爸?|父亲|公公|岳父|爷爷|姥爷|外公|老公|丈夫|儿子|哥哥?|弟弟?';
+const FEMALE = '妈妈?|母亲|婆婆|岳母|奶奶|姥姥|外婆|老婆|太太|妻子|媳妇|爱人|女儿|闺女|姐姐?|妹妹?';
+const MALE = '爸爸?|父亲|公公|岳父|爷爷|姥爷|外公|老公|先生|丈夫|儿子|哥哥?|弟弟?';
 const RELATIVE = `${FEMALE}|${MALE}`;
 const ANYONE_ELSE = `${RELATIVE}|同事|朋友|同学|邻居|亲戚|室友`;
 
@@ -47,7 +47,7 @@ const ANYONE_ELSE = `${RELATIVE}|同事|朋友|同学|邻居|亲戚|室友`;
 export function findInsuredRelative(text: string): { word: string; gender?: '男' | '女' } | null {
   const m =
     new RegExp(`(?:给|替|帮|被保人是|被保险人是)(?:我|俺)?(?:的)?(${RELATIVE})`).exec(text) ||
-    new RegExp(`^(?:我|俺)(${RELATIVE})(?:今年|现在|，|,|\\s)*(?=\\d|今年|想|要|准备)`).exec(text);
+    new RegExp(`^(?:我|俺)?(${RELATIVE})(?:今年|现在|，|,|\\s)*(?=\\d|今年|想|要|准备)`).exec(text);
   if (!m) return null;
   const word = m[1];
   if (word === '爱人') return { word };
@@ -65,7 +65,7 @@ export function keepOwnHistory(text: string): string {
  */
 export function stripFamilyHistory(text: string): string {
   const insured = findInsuredRelative(text);
-  const aboutSelf = /(?:我自己|我本人|本人|我)(?:(?:身体|从来|并|倒|都|是)?(?:没|无|很?健康|很好|不错|挺好)|(?:的)?(?:血压|血糖|身体|自己)[^，,。；;]{0,4}正常)/;
+  const aboutSelf = /(?:我自己|我本人|本人|我)(?:(?:身体|从来|并|倒|都|是)?(?:没|无|很?健康|很好|不错|挺好)|(?:的)?(?:血压|血糖|身体|自己)[^，,。；;]{0,4}正常|[^，,。；;]{0,6}(?:没事|没问题|没毛病|没病|没有?得|阴性|正常|健康))/;
   if (!aboutSelf.test(text)) return text;
   const relative = new RegExp(`(?:我|俺)?(?:的)?(?:${ANYONE_ELSE})`);
   return text

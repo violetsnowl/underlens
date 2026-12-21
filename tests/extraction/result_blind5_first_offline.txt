@@ -1,0 +1,41 @@
+抽取方式：本地离线抽取；用例 50 条
+合计 147/159 = 92.5%
+blind5 组 147/159 = 92.5%
+
+按字段：
+  age                      12/14 = 85.7%
+  gender                   10/10 = 100.0%
+  occupationClass          11/13 = 84.6%
+  heightCm                 9/10 = 90.0%
+  weightKg                 13/13 = 100.0%
+  smoking                  8/10 = 80.0%
+  drinking                 9/9 = 100.0%
+  hasMedicalHistory        5/5 = 100.0%
+  onMedication             11/11 = 100.0%
+  hasComplications         3/3 = 100.0%
+  systolicBp               5/6 = 83.3%
+  diastolicBp              5/6 = 83.3%
+  fastingGlucose           3/3 = 100.0%
+  tiRadsGrade              3/3 = 100.0%
+  noduleMaxDiameterMm      2/2 = 100.0%
+  hbvStatus                1/1 = 100.0%
+  liverFunctionNormal      2/2 = 100.0%
+  diseaseSeverity          3/3 = 100.0%
+  diagnosisYears           2/2 = 100.0%
+  isPregnant               2/2 = 100.0%
+  pregnancyComplications   1/1 = 100.0%
+  diseases                 27/30 = 90.0%
+
+抽错的：
+  G06【一句话说全】age：应为 41，抽到 （无）
+  G06【一句话说全】heightCm：应为 168，抽到 （无）
+  G06【一句话说全】smoking：应为 是，抽到 （无）
+  G08【口语数字】systolicBp：应为 145，抽到 （无）
+  G08【口语数字】diastolicBp：应为 92，抽到 （无）
+  G10【口语数字】age：应为 53，抽到 （无）
+  G20【家人病史】diseases：应为 （无），抽到 乙肝
+  G24【更正】diseases：应为 （无），抽到 糖尿病
+  G25【更正】smoking：应为 是，抽到 否
+  G28【疾病指标】diseases：应为 （无），抽到 不明原因肝功能异常
+  G38【职业】occupationClass：应为 1，抽到 （无）
+  G39【职业】occupationClass：应为 5，抽到 （无）

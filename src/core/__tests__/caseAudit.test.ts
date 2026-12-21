@@ -106,6 +106,15 @@ describe('核保审核报告', () => {
     expect(titles(makeRecord(facts, messages))).toEqual(['核保详情', '核保规则详情', '风险点标注', '问答摘要']);
   });
 
+  it('标准体没有风险点时，报告仍写明风险点标注的结果', () => {
+    const { facts, messages } = talk([{ ask: '您好', say: '没有病史', got: { ...BASE, hasMedicalHistory: false, weightKg: 70 } }]);
+    const record = makeRecord(facts, messages);
+    expect(record.finalConclusion).toBe('标准体承保');
+    const section = buildReportSections(record, { includeSignoff: true }).find((s) => s.title === '风险点标注')!;
+    expect(section.rows).toEqual([['标注结果', '客户告知的信息中，没有需要标注的疾病或异常指标。']]);
+    expect(renderReportHtml(record, { includeAudit: true, includeSignoff: true })).toContain('没有需要标注的疾病或异常指标');
+  });
+
   it('缺信息与转人工时分别列出；复核取消转人工后改为系统提示', () => {
     const { facts, messages } = talk([{ ask: '您好', say: '有高血压', got: { ...BASE, diseases: ['高血压'] } }]);
     const record = makeRecord(facts, messages);

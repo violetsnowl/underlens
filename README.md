@@ -1,7 +1,8 @@
 # 核镜（UnderLens）— 智能预核保工作台
 
 > 《保险运营程序设计与实践》模块 3 · Vibe Coding 实践项目（瑞泰人寿保险有限公司命题）  
-> **当前阶段**：v1.3.0 已结项发布（2026-12-18，已发布 GitHub Release `v1.3.0`）。在 v1.2 基础上合入 PR #2（陪伴小宠物、职业点选、类似情况对比、多次核保与后台修订、手机自适应页面、「我的」页面、助手说话风格、使用前同意、补资料往来、「以后怎样会更好」试算、复查提醒、家人档案、改规则影响预览、办理情况看板与 198 条项目组规则，规则库共 891 条），并完成评审收尾（PDF 核保报告与咨询单回归无蓝调原样式、补资料即时反馈提示、Rust 原子 `replace_case` 与 `delete_session` 命令）；前后端 302 项测试（Vitest 294 + Cargo 8）全部通过，Windows 安装程序 `UnderLens_1.3.0_x64-setup.exe`（8.77 MiB）与免安装网页版均已就绪，Android `.apk` 未做。  
+> **当前阶段**：v1.3.1（2026-12-21）：接入千问实测抽取准确率 98.7%（盲测五），支持识别病历，报告里的分级、大小与用药一并读出，标准体报告补齐风险点标注；前端 301 项与 Rust 8 项测试全部通过。桌面安装包 `UnderLens_1.3.1_x64-setup.exe`（8.77 MiB）已重新打包，随课程提交包交付；GitHub Release 仍为 v1.3.0。  
+> **上一版**：v1.3.0 已发布（2026-12-18，已发布 GitHub Release `v1.3.0`）。在 v1.2 基础上合入 PR #2（陪伴小宠物、职业点选、类似情况对比、多次核保与后台修订、手机自适应页面、「我的」页面、助手说话风格、使用前同意、补资料往来、「以后怎样会更好」试算、复查提醒、家人档案、改规则影响预览、办理情况看板与 198 条项目组规则，规则库共 891 条），并完成评审收尾（PDF 核保报告与咨询单回归无蓝调原样式、补资料即时反馈提示、Rust 原子 `replace_case` 与 `delete_session` 命令）；前后端 302 项测试（Vitest 294 + Cargo 8）全部通过，Windows 安装程序 `UnderLens_1.3.0_x64-setup.exe`（8.77 MiB）与免安装网页版均已就绪，Android `.apk` 未做。  
 > **组员接手请先读**：[docs/PLAN.md](./docs/PLAN.md)（纯组内工程交接与现状快照手册，含换机上手步骤、完整业务口径、代码地图与待接棒清单，**不作为提交给老师的交付物**）。
 
 ---
@@ -21,8 +22,8 @@
 
 | 文档 | 定位与交付归属 | 用途说明 |
 | :--- | :--- | :--- |
-| [docs/REQUIREMENT.md](./docs/REQUIREMENT.md) | **课程交付物 ②（v1.3.0）** | **需求规格说明书**（业务痛点、角色流程、功能需求、核保口径、合规红线与验收矩阵） |
-| [docs/DESIGN.md](./docs/DESIGN.md) | **课程交付物 ③（v1.3.0）** | **系统设计文档**（分层架构、8 表 SQLite DDL、29 个 IPC 契约、确定性引擎算法与测试矩阵） |
+| [docs/REQUIREMENT.md](./docs/REQUIREMENT.md) | **课程交付物 ②（v1.3.1）** | **需求规格说明书**（业务痛点、角色流程、功能需求、核保口径、合规红线与验收矩阵） |
+| [docs/DESIGN.md](./docs/DESIGN.md) | **课程交付物 ③（v1.3.1）** | **系统设计文档**（分层架构、8 表 SQLite DDL、29 个 IPC 契约、确定性引擎算法与测试矩阵） |
 | [docs/PLAN.md](./docs/PLAN.md) | **组内工程文档（交接总入口）** | **现状快照、换机上手工程手册、已拍板口径、踩坑速查与组员接棒清单**（不交给老师） |
 | [docs/PROJECT_CHARTER.md](./docs/PROJECT_CHARTER.md) | **组内立项基线（v1.1）** | 项目立项方案、课程 9 份原始资料索引、原型基准与 4 条黄金验收剧本（不交给老师） |
 | [docs/CHANGE_LOG.md](./docs/CHANGE_LOG.md) | **组内审计与变更日志** | 规则库脏数据清洗 88 条审计明细与全里程碑功能变更及验证留痕（不直接交给老师） |
@@ -68,7 +69,7 @@ python scripts/build_test_pack.py
 python scripts/build_fonts.py
 
 # 7. 打包 Windows 独立安装程序 (.exe)
-#    产出：src-tauri/target/release/bundle/nsis/UnderLens_1.3.0_x64-setup.exe（8.77 MiB）
+#    产出：src-tauri/target/release/bundle/nsis/UnderLens_1.3.1_x64-setup.exe（8.77 MiB）
 #    注：Android .apk 暂待，当前未打包
 npm run tauri:build
 ```

@@ -4,7 +4,8 @@ import {
   detectDiseases,
   mergeExtractedDiseases,
 } from '@/core/diseaseMentions';
-import { maskPhonesInText, normalizeDiseaseName } from '@/core/normalizer';
+import { inferOccupationClass, maskPhonesInText, normalizeDiseaseName } from '@/core/normalizer';
+import { OCCUPATION_CLASSES } from '@/core/occupation';
 import {
   buildLocalReadNotice,
   buildOfficialExamFacts,
@@ -523,8 +524,10 @@ export async function extractSlotsWithProvider(params: {
   productName: string;
   /** 当前规则库，本地抽取据此识别疾病；必填，漏传会认不出后台新增的疾病 */
   rules: RuleRecord[];
+  /** 助手刚问的话：客户只答“没有”“在吃”时，模型要知道答的是哪一问 */
+  lastQuestion?: string;
 }): Promise<LlmSlotExtractionResult> {
-  const { profile, offlineFallbackEnabled, userText, currentFacts, productName, rules } = params;
+  const { profile, offlineFallbackEnabled, userText, currentFacts, productName, rules, lastQuestion } = params;
   // 先执行本地确定性抽取作为底盘保障
   const localPatch = extractFactsFromUserText(
     userText,
@@ -544,6 +547,11 @@ export async function extractSlotsWithProvider(params: {
     '你是保险智能预核保系统的“结构化信息抽取器”。',
     '核心红线：你只负责把用户话语抽取成 JSON 槽位，绝对不要做任何核保结论（不要判断标体/加费/除外/延期/拒保）。',
     '严禁将“吸烟”“抽烟”“饮酒”“喝酒”等生活习惯写入 diseases 数组，它们只填写在 smoking / drinking 字段中；“肥胖”“超重”“BMI偏高”等体格描述请填在 bmi 字段，不要写入 diseases。',
+    '分清说的是谁：被保人之外的家人、同事、朋友得过的病一律不写入 diseases；但用户是在替某位家人咨询时，这位家人就是被保人，照常抽取。',
+    '性别可以从称呼（先生、爸爸、太太、妈妈等）或正在怀孕推断。正在怀孕时 isPregnant 填“是”，并在 diseases 写“妊娠”；这时说“没有并发症”填 pregnancyComplications，不填 hasComplications。',
+    '前后说法不一致时以最后的说法为准。“好多年”“很久”等没有具体数字的说法，不要填 diagnosisYears。检查结果为阴性、正常的，不要当作患病。',
+    `职业类别参考：${OCCUPATION_CLASSES.map((c) => `${c.level} 类（${c.title}，如${c.examples.join('、')}）`).join('；')}。说了职业就同时填 occupationName 和最接近的 occupationClass。`,
+    '用户只回答“没有”“是的”“在吃”等短句时，只回答了助手刚才的提问，不代表否认已有槽位里的疾病。',
     '只输出严格 JSON，不要输出任何额外解释。可抽取的字段如下（仅返回用户本次明确提到或可确定推断的键，未提及的键省略）：',
     JSON.stringify({
       customerName: 'string',
@@ -587,7 +595,7 @@ export async function extractSlotsWithProvider(params: {
       { role: 'system', content: systemPrompt },
       {
         role: 'user',
-        content: `当前咨询产品：${productName}\n已有槽位：${JSON.stringify(knownFacts)}\n用户最新输入：${maskPhonesInText(userText)}`,
+        content: `当前咨询产品：${productName}\n已有槽位：${JSON.stringify(knownFacts)}\n${lastQuestion ? `助手刚才的提问：${lastQuestion}\n` : ''}用户最新输入：${maskPhonesInText(userText)}`,
       },
     ])
   );
@@ -615,19 +623,29 @@ export async function extractSlotsWithProvider(params: {
   // 合并策略：过滤远端误塞的生活习惯词，归一化并去重同义/大类归类疾病
   const mergedDiseases = mergeExtractedDiseases(localPatch.diseases, parsed.diseases, rules);
 
+  const remoteFacts = sanitizeRemoteFacts(parsed);
+  // 职业类别以项目的职业表为准，表里查不到的才用模型的判断
+  const tableClass = inferOccupationClass(remoteFacts.occupationName) ?? localPatch.occupationClass;
+  if (tableClass !== undefined) remoteFacts.occupationClass = tableClass;
+  const pregnant = remoteFacts.isPregnant === '是' || localPatch.isPregnant === '是';
+  if (pregnant && !currentFacts.gender) remoteFacts.gender = '女';
+
   const combined: Partial<CustomerFacts> = {
     ...localPatch,
-    ...sanitizeRemoteFacts(parsed),
+    ...remoteFacts,
     ...(mergedDiseases.length > 0 ? { diseases: mergedDiseases } : {}),
   };
   if (mergedDiseases.length === 0) {
     delete combined.diseases;
   }
   // 用户更正掉的疾病：本地识别与大模型识别取并集；大模型同一轮又列为患有的，以患有为准
-  const remoteRemoved = Array.isArray(parsed.removedDiseases) ? parsed.removedDiseases.map(String) : [];
+  // “没有”“在吃”这样的短句答的是上一问，不能据此撤掉已登记的疾病
+  const bareAnswer = userText.replace(/[\s，,。.！!？?]/g, '').length <= 4;
+  const remoteRemoved = !bareAnswer && Array.isArray(parsed.removedDiseases) ? parsed.removedDiseases.map(String) : [];
+  if (bareAnswer && currentFacts.diseases.length > 0 && combined.hasMedicalHistory === false) delete combined.hasMedicalHistory;
   const stated = new Set(mergeExtractedDiseases(undefined, parsed.diseases, rules));
   const removedDiseases = Array.from(
-    new Set([...(localPatch.removedDiseases || []), ...remoteRemoved.filter((d) => !stated.has(normalizeDiseaseName(d)))])
+    new Set([...(localPatch.removedDiseases || []), ...remoteRemoved].filter((d) => !stated.has(normalizeDiseaseName(d))))
   );
   if (removedDiseases.length > 0) combined.removedDiseases = removedDiseases;
   else delete combined.removedDiseases;
@@ -754,11 +772,13 @@ export async function extractExamReportWithProvider(params: {
   const useVisionImages = Boolean(profile!.visionModel.trim()) && pageImagesBase64.length > 0;
 
   const extractionInstruction = [
-    '你是保险核保体检报告多模态解析助手。请从体检报告中精准提取结构化客观指标与阳性异常结论，仅输出严格 JSON（绝不做核保裁决）：',
+    '你是保险核保资料多模态解析助手。资料可能是体检报告，也可能是门诊或住院病历。请从中精准提取结构化客观指标与阳性异常结论，仅输出严格 JSON（绝不做核保裁决）：',
     '抽取规范：',
     '1) diseases 数组只填报告中明确写出的疾病或异常，用不带轻重前缀的标准中文病名（例如报告写“轻至中度脂肪肝”就填“脂肪肝”）；报告没有写到的疾病一律不填，不要根据血压、BMI 等数值自行推断病名；严禁将“吸烟”“饮酒”及“肥胖”“超重”“体重指数增高”写入 diseases（超重/肥胖仅体现在 bmi 数值与 rawAnomalies 中）；',
     '2) 若报告写“轻至中度脂肪肝”或“轻中度脂肪肝”且肝功能（ALT/AST）正常，diseases 填 "脂肪肝"，diseaseSeverity 填 "轻度"；若明确为单纯中度/重度再填 "中度"/"重度"；',
-    '3) rawAnomalies 保留汇总页原始阳性结论原文，不要编造报告未提及的年龄、职业或烟酒史。',
+    '3) rawAnomalies 保留汇总页（病历为“诊断”）的原始阳性结论原文，去掉复查、就诊等建议；没有异常的项目不写；不要编造报告未提及的年龄、职业或烟酒史；',
+    '4) 甲状腺结节要读出 TI-RADS 分级（4a、4b 都填 4）和最大径，一处写了多个尺寸时取最大的，单位换算成毫米；',
+    '5) 既往史与用药：写明正在规律服药的 onMedication 填“是”，写明没有服药的填“否”；写明无并发症的 hasComplications 填“否”；资料没有写的字段一律省略，不要猜。diseaseSeverity 只在资料明确写出轻度、中度、重度时才填。',
     JSON.stringify({
       customerName: 'string（如脱敏则保留脱敏名如李某某）',
       gender: '男 | 女',
@@ -770,6 +790,13 @@ export async function extractExamReportWithProvider(params: {
       diastolicBp: 'number',
       diseases: ['报告中明确写出的疾病，不带轻重前缀的标准中文病名（不含吸烟饮酒与肥胖；报告没写的不要填）'],
       diseaseSeverity: '轻度 | 中度 | 重度',
+      tiRadsGrade: '1-5整数',
+      noduleMaxDiameterMm: 'number',
+      fastingGlucose: 'number',
+      onMedication: '是 | 否',
+      hasComplications: '是 | 否',
+      diagnosisYears: 'number（确诊多少年）',
+      hbvStatus: '小三阳 | 大三阳 | 病毒携带者',
       rawAnomalies: ['报告汇总页全部阳性异常结论原文数组'],
       examHighlights: ['3-5条关键量化体检指标摘要'],
     }),
@@ -830,6 +857,19 @@ export async function extractExamReportWithProvider(params: {
     collectRuleDiseaseNames(rules)
   );
   const restExamFacts = sanitizeRemoteFacts(parsed);
+  // 分级、服药等只对查出的疾病有意义；报告里没有轻中重字样时，模型填的病情程度是猜的
+  if (!/[轻中重]度|轻至中|轻中度/.test([...rawAnomalyTexts, ...(Array.isArray(parsed.diseases) ? parsed.diseases.map(String) : []), extractedPdfText].join(' '))) {
+    delete restExamFacts.diseaseSeverity;
+  }
+  if (!sanitizedDiseases.some((d) => d.includes('结节'))) {
+    delete restExamFacts.tiRadsGrade;
+    delete restExamFacts.noduleMaxDiameterMm;
+  }
+  if (sanitizedDiseases.length === 0) {
+    delete restExamFacts.onMedication;
+    delete restExamFacts.hasComplications;
+    delete restExamFacts.diagnosisYears;
+  }
   // 在 diseases 归一化抹去“轻至中度/轻度/中度/重度”前缀前，先保留病情程度推断
   if (!restExamFacts.diseaseSeverity) {
     const textHints = [
@@ -848,11 +888,14 @@ export async function extractExamReportWithProvider(params: {
     ...restExamFacts,
     ...(sanitizedDiseases.length > 0 ? { diseases: sanitizedDiseases } : {}),
   };
+  // 上传的不是体检报告或病历时，模型什么也读不出来，要直说，不能写成“解析完成”
+  const readNothing = Object.values(examPatch).every((v) => v === undefined || (Array.isArray(v) && v.length === 0));
 
   return {
     usedRemoteAi: true,
     providerLabel: `${profile!.name} / ${targetModel}`,
     factsPatch: examPatch,
+    ...(readNothing ? { reviewNotice: '没有读到体检信息，请确认上传的是体检报告或病历，也可以把身高、体重、血压和异常项直接发给我。' } : {}),
     ...(unsupportedDiseases.length > 0
       ? { warning: `模型列出了报告里找不到依据的病名（${unsupportedDiseases.join('、')}），已忽略` }
       : {}),

@@ -1,4 +1,5 @@
 import { evaluateClause } from './clauseEval';
+import { collectRuleDiseaseNames, detectDiseases } from './diseaseMentions';
 import { fieldLabel, listFactEntries, type FactEntry } from './factEntries';
 import { calculateHypertensionGrade, normalizeDiseaseName } from './normalizer';
 import { assessRule, diseasesTargetedByRule, indicatorFieldsOf, simplifyMissingFields } from './ruleAssociation';
@@ -36,6 +37,22 @@ export function isBmiDescriptiveTerm(term: string): boolean {
     clean.toUpperCase().includes('BMI') ||
     /^(?:轻度|中度|重度|单纯性?)?(?:肥胖|超重|偏胖|体重偏高|体重超标|体脂偏高)症?$/.test(clean)
   );
+}
+
+/** 抄读数时顺带抄下来的参考范围、单位和偏高提示 */
+const READING_NOTES =
+  /收缩压|舒张压|血压|空腹|血糖|参考(?:范围|值|区间)|正常(?:范围|值)|提示|结果|mmHg|mmol\/L|偏高|升高|增高|高于|超出|[\d\s.:：/~～\-–—<>＜＞≤≥()（）↑]/gi;
+
+/**
+ * “收缩压 160 mmHg，参考范围 90–139，提示 ↑”整句只是一条读数，由血压、血糖规则和“指标异常未告知”的检查负责。
+ * 句子里还写了别的病，或者读数偏低时不算，仍按体检异常核对。
+ */
+function isIndicatorReading(term: string, facts: CustomerFacts): boolean {
+  const onlyNotes = (part: string) => part.replace(READING_NOTES, '') === '';
+  const parts = term.split(/[，,。；;]/);
+  if (facts.systolicBp !== undefined && /^(?:收缩压|舒张压|血压)/.test(term)) return parts.slice(1).every(onlyNotes);
+  if (facts.fastingGlucose !== undefined && /^(?:空腹)?血糖.*\d/.test(term)) return parts.every(onlyNotes);
+  return false;
 }
 
 /** 屈光问题不影响核保，只留痕 */
@@ -356,11 +373,16 @@ export function assessRisks(params: {
 
   // 体检报告里的阳性异常：已由疾病或 BMI 处理的不重复列
   const handled = new Set([...facts.diseases, ...matchedRules.flatMap((h) => h.relatedDiseases || [])]);
+  const ruleDiseases = facts.rawAnomalies?.length ? collectRuleDiseaseNames(activeRules) : [];
   for (const raw of facts.rawAnomalies || []) {
     const term = raw.trim();
     if (!term || handled.has(term) || handled.has(normalizeDiseaseName(term))) continue;
     if (facts.bmi !== undefined && (isBmiDescriptiveTerm(term) || term.includes('超重') || term.includes('肥胖'))) continue;
     if (['脂肪肝', '高血压'].some((d) => term.includes(d) && handled.has(d))) continue;
+    // “甲状腺结节，TI-RADS 3 类，最大径 8 mm”说的就是已登记的甲状腺结节
+    const named = detectDiseases(term, ruleDiseases).map(normalizeDiseaseName);
+    if (named.length > 0 && named.every((d) => handled.has(d))) continue;
+    if (isIndicatorReading(term, facts)) continue;
     if (isHarmlessByRule(term, activeRules)) {
       riskPoints.push({ subject: term, data: ['体检报告检出'], ruleCodes: [], outcome: '不影响结论', status: '已确认' });
       continue;
