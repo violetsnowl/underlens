@@ -483,6 +483,7 @@ export function ClientWorkspace({
           currentFacts: facts,
           productName: selectedProduct.name,
           rules,
+          lastQuestion: messages.filter((m) => m.role === 'assistant').at(-1)?.content,
         });
         // 上一轮单独追问了是/否槽位时，「否」「没有」等简短答复或快捷按钮直接落到该槽位
         nextFacts = mergeCustomerFacts(facts, {
@@ -598,6 +599,10 @@ export function ClientWorkspace({
       reportFacts.systolicBp && reportFacts.diastolicBp
         ? `· 血压：${reportFacts.systolicBp}/${reportFacts.diastolicBp} mmHg`
         : null,
+      reportFacts.tiRadsGrade || reportFacts.noduleMaxDiameterMm
+        ? `· 结节：${[reportFacts.tiRadsGrade && `TI-RADS ${reportFacts.tiRadsGrade} 类`, reportFacts.noduleMaxDiameterMm && `最大径 ${reportFacts.noduleMaxDiameterMm} mm`].filter(Boolean).join('，')}`
+        : null,
+      reportFacts.onMedication ? `· 用药：${reportFacts.onMedication === '是' ? '正在服药' : '目前没有服药'}` : null,
       reportFacts.rawAnomalies?.length
         ? `· 检出阳性异常：${reportFacts.rawAnomalies.join('、')}`
         : null,
@@ -675,7 +680,7 @@ export function ClientWorkspace({
         hotwords: VOICE_HOTWORDS,
       });
       if (result.ok) {
-        setInputText((prev) => (prev.trim() ? `${prev.trim()}，${result.text}` : result.text));
+        setInputText((prev) => (prev.trim() ? `${prev.trim().replace(/[，。,.]+$/, '')}，${result.text}` : result.text));
         setProviderNotice(`语音已转成文字（${asrModel}），请核对后发送`);
       } else {
         setProviderNotice(`语音识别失败：${result.error}。也可以按 Win + H 用 Windows 自带听写。`);

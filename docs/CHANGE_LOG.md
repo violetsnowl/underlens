@@ -605,3 +605,14 @@
   3. **Rust 原子数据库命令补齐**：[src-tauri/src/db.rs](../src-tauri/src/db.rs) 与 [src-tauri/src/lib.rs](../src-tauri/src/lib.rs) 新增 `replace_case`（按原主键原子更新，保留原 `id` 与 `created_at`，修复桌面端“删旧存新”导致修订时间回退、重启跳序及非原子风险）与 `delete_session`（彻底删除会话并清理关联消息，不留 SQLite 空壳行），[repository.ts](../src/services/repository.ts) 桌面端直接调用新命令（总 IPC 增至 29 个）。
   4. **文档合入与口径拉齐**：解决 `REQUIREMENT.md`、`DESIGN.md`、`PLAN.md` 合并冲突并全面同步 v1.3.0 实测数据与打包结果。
 - **验证证据**：新增 2 项 Rust 数据库单测；全套 5 项质量门禁通过：`npm run typecheck`（0 error）、`npm test`（28 套 294/294）、`npm run build`、`cargo check`（0 warning）、`cargo test --lib`（8/8），合计 **302 项自动化测试全绿**；`npm run tauri:build` 成功产出 `src-tauri/target/release/bundle/nsis/UnderLens_1.3.0_x64-setup.exe`（**8.77 MiB**），已合入 `main`、推送 `v1.3.0` Tag 并完成 GitHub Release 正式发布。
+
+---
+
+## [2026-12-21] v1.3.1 抽取准确率实测、报告识别改进与答辩样本
+
+- **准确率实测（首次有密钥）**：新写盲测四，v1.3.0 首次成绩为千问 118/135 = 87.4%、离线 93/134 = 69.4%，都没有达到 90%。按错误原因改进后另写盲测五，首次成绩为千问 156/158 = 98.7%、离线 147/159 = 92.5%。标准答案由 AI 助手编写，222 条已全部由小组成员人工核对。
+- **改进**：见 [DESIGN.md](./DESIGN.md) §10.18。891 条规则没有改；引擎只改了体检异常的去重。
+- **标准体报告**：没有风险点时也保留“风险点标注”一节。
+- **答辩样本**：新增三份虚构资料（除外、加费、拒保），在 `scripts/testpack/materials/`。
+- **版本号**：1.3.1。桌面安装包没有重新打包，GitHub Release 仍是 v1.3.0。
+- **验证证据**：`npm run typecheck`、`npm test`（28 套 301 项）、`npm run build` 通过；58 条测试方案 50 条通过、8 条需真人未测。

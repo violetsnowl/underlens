@@ -1,0 +1,1436 @@
+{
+ "mode": "offline",
+ "items": [
+  {
+   "case": "G01",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "age",
+   "want": "36",
+   "got": "36",
+   "ok": true
+  },
+  {
+   "case": "G01",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "gender",
+   "want": "男",
+   "got": "男",
+   "ok": true
+  },
+  {
+   "case": "G01",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "occupationClass",
+   "want": "1",
+   "got": "1",
+   "ok": true
+  },
+  {
+   "case": "G01",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "heightCm",
+   "want": "176",
+   "got": "176",
+   "ok": true
+  },
+  {
+   "case": "G01",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "weightKg",
+   "want": "71",
+   "got": "71",
+   "ok": true
+  },
+  {
+   "case": "G01",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "smoking",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G01",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "drinking",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G01",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "hasMedicalHistory",
+   "want": "false",
+   "got": "false",
+   "ok": true
+  },
+  {
+   "case": "G02",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "age",
+   "want": "45",
+   "got": "45",
+   "ok": true
+  },
+  {
+   "case": "G02",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "gender",
+   "want": "女",
+   "got": "女",
+   "ok": true
+  },
+  {
+   "case": "G02",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "occupationClass",
+   "want": "2",
+   "got": "2",
+   "ok": true
+  },
+  {
+   "case": "G02",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "heightCm",
+   "want": "161",
+   "got": "161",
+   "ok": true
+  },
+  {
+   "case": "G02",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "weightKg",
+   "want": "57",
+   "got": "57",
+   "ok": true
+  },
+  {
+   "case": "G02",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "smoking",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G02",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "drinking",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G02",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "tiRadsGrade",
+   "want": "3",
+   "got": "3",
+   "ok": true
+  },
+  {
+   "case": "G02",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "noduleMaxDiameterMm",
+   "want": "7",
+   "got": "7",
+   "ok": true
+  },
+  {
+   "case": "G02",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "diseases",
+   "want": "甲状腺结节",
+   "got": "甲状腺结节",
+   "ok": true
+  },
+  {
+   "case": "G03",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "age",
+   "want": "52",
+   "got": "52",
+   "ok": true
+  },
+  {
+   "case": "G03",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "gender",
+   "want": "男",
+   "got": "男",
+   "ok": true
+  },
+  {
+   "case": "G03",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "occupationClass",
+   "want": "4",
+   "got": "4",
+   "ok": true
+  },
+  {
+   "case": "G03",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "heightCm",
+   "want": "171",
+   "got": "171",
+   "ok": true
+  },
+  {
+   "case": "G03",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "weightKg",
+   "want": "79",
+   "got": "79",
+   "ok": true
+  },
+  {
+   "case": "G03",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "smoking",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G03",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "drinking",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G03",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "onMedication",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G03",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "systolicBp",
+   "want": "156",
+   "got": "156",
+   "ok": true
+  },
+  {
+   "case": "G03",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "diastolicBp",
+   "want": "98",
+   "got": "98",
+   "ok": true
+  },
+  {
+   "case": "G03",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "diseases",
+   "want": "高血压",
+   "got": "高血压",
+   "ok": true
+  },
+  {
+   "case": "G04",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "age",
+   "want": "67",
+   "got": "67",
+   "ok": true
+  },
+  {
+   "case": "G04",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "gender",
+   "want": "女",
+   "got": "女",
+   "ok": true
+  },
+  {
+   "case": "G04",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "occupationClass",
+   "want": "1",
+   "got": "1",
+   "ok": true
+  },
+  {
+   "case": "G04",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "heightCm",
+   "want": "156",
+   "got": "156",
+   "ok": true
+  },
+  {
+   "case": "G04",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "weightKg",
+   "want": "52",
+   "got": "52",
+   "ok": true
+  },
+  {
+   "case": "G04",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "smoking",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G04",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "drinking",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G04",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "onMedication",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G04",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "hasComplications",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G04",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "fastingGlucose",
+   "want": "6.6",
+   "got": "6.6",
+   "ok": true
+  },
+  {
+   "case": "G04",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "diagnosisYears",
+   "want": "12",
+   "got": "12",
+   "ok": true
+  },
+  {
+   "case": "G04",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "diseases",
+   "want": "糖尿病",
+   "got": "糖尿病",
+   "ok": true
+  },
+  {
+   "case": "G05",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "age",
+   "want": "24",
+   "got": "24",
+   "ok": true
+  },
+  {
+   "case": "G05",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "gender",
+   "want": "男",
+   "got": "男",
+   "ok": true
+  },
+  {
+   "case": "G05",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "occupationClass",
+   "want": "1",
+   "got": "1",
+   "ok": true
+  },
+  {
+   "case": "G05",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "heightCm",
+   "want": "183",
+   "got": "183",
+   "ok": true
+  },
+  {
+   "case": "G05",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "weightKg",
+   "want": "75",
+   "got": "75",
+   "ok": true
+  },
+  {
+   "case": "G05",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "smoking",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G05",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "drinking",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G05",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "hasMedicalHistory",
+   "want": "false",
+   "got": "false",
+   "ok": true
+  },
+  {
+   "case": "G06",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "age",
+   "want": "41",
+   "got": "（无）",
+   "ok": false
+  },
+  {
+   "case": "G06",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "gender",
+   "want": "男",
+   "got": "男",
+   "ok": true
+  },
+  {
+   "case": "G06",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "occupationClass",
+   "want": "4",
+   "got": "4",
+   "ok": true
+  },
+  {
+   "case": "G06",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "heightCm",
+   "want": "168",
+   "got": "（无）",
+   "ok": false
+  },
+  {
+   "case": "G06",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "weightKg",
+   "want": "80",
+   "got": "80",
+   "ok": true
+  },
+  {
+   "case": "G06",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "smoking",
+   "want": "是",
+   "got": "（无）",
+   "ok": false
+  },
+  {
+   "case": "G06",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "drinking",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G06",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "diseaseSeverity",
+   "want": "中度",
+   "got": "中度",
+   "ok": true
+  },
+  {
+   "case": "G06",
+   "set": "blind5",
+   "group": "一句话说全",
+   "field": "diseases",
+   "want": "脂肪肝",
+   "got": "脂肪肝",
+   "ok": true
+  },
+  {
+   "case": "G07",
+   "set": "blind5",
+   "group": "口语数字",
+   "field": "heightCm",
+   "want": "163",
+   "got": "163",
+   "ok": true
+  },
+  {
+   "case": "G07",
+   "set": "blind5",
+   "group": "口语数字",
+   "field": "weightKg",
+   "want": "62",
+   "got": "62",
+   "ok": true
+  },
+  {
+   "case": "G08",
+   "set": "blind5",
+   "group": "口语数字",
+   "field": "age",
+   "want": "48",
+   "got": "48",
+   "ok": true
+  },
+  {
+   "case": "G08",
+   "set": "blind5",
+   "group": "口语数字",
+   "field": "systolicBp",
+   "want": "145",
+   "got": "（无）",
+   "ok": false
+  },
+  {
+   "case": "G08",
+   "set": "blind5",
+   "group": "口语数字",
+   "field": "diastolicBp",
+   "want": "92",
+   "got": "（无）",
+   "ok": false
+  },
+  {
+   "case": "G09",
+   "set": "blind5",
+   "group": "口语数字",
+   "field": "fastingGlucose",
+   "want": "8.4",
+   "got": "8.4",
+   "ok": true
+  },
+  {
+   "case": "G10",
+   "set": "blind5",
+   "group": "口语数字",
+   "field": "age",
+   "want": "53",
+   "got": "（无）",
+   "ok": false
+  },
+  {
+   "case": "G10",
+   "set": "blind5",
+   "group": "口语数字",
+   "field": "heightCm",
+   "want": "180",
+   "got": "180",
+   "ok": true
+  },
+  {
+   "case": "G10",
+   "set": "blind5",
+   "group": "口语数字",
+   "field": "weightKg",
+   "want": "85",
+   "got": "85",
+   "ok": true
+  },
+  {
+   "case": "G11",
+   "set": "blind5",
+   "group": "口语数字",
+   "field": "systolicBp",
+   "want": "170",
+   "got": "170",
+   "ok": true
+  },
+  {
+   "case": "G11",
+   "set": "blind5",
+   "group": "口语数字",
+   "field": "diastolicBp",
+   "want": "105",
+   "got": "105",
+   "ok": true
+  },
+  {
+   "case": "G12",
+   "set": "blind5",
+   "group": "口语数字",
+   "field": "age",
+   "want": "27",
+   "got": "27",
+   "ok": true
+  },
+  {
+   "case": "G12",
+   "set": "blind5",
+   "group": "口语数字",
+   "field": "weightKg",
+   "want": "51",
+   "got": "51",
+   "ok": true
+  },
+  {
+   "case": "G13",
+   "set": "blind5",
+   "group": "否定",
+   "field": "smoking",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G13",
+   "set": "blind5",
+   "group": "否定",
+   "field": "drinking",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G14",
+   "set": "blind5",
+   "group": "否定",
+   "field": "onMedication",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G14",
+   "set": "blind5",
+   "group": "否定",
+   "field": "diseases",
+   "want": "高血压",
+   "got": "高血压",
+   "ok": true
+  },
+  {
+   "case": "G15",
+   "set": "blind5",
+   "group": "否定",
+   "field": "hasMedicalHistory",
+   "want": "false",
+   "got": "false",
+   "ok": true
+  },
+  {
+   "case": "G16",
+   "set": "blind5",
+   "group": "否定",
+   "field": "diseases",
+   "want": "胆囊息肉",
+   "got": "胆囊息肉",
+   "ok": true
+  },
+  {
+   "case": "G17",
+   "set": "blind5",
+   "group": "否定",
+   "field": "hasComplications",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G17",
+   "set": "blind5",
+   "group": "否定",
+   "field": "diseases",
+   "want": "哮喘",
+   "got": "哮喘",
+   "ok": true
+  },
+  {
+   "case": "G20",
+   "set": "blind5",
+   "group": "家人病史",
+   "field": "diseases",
+   "want": "（无）",
+   "got": "乙肝",
+   "ok": false
+  },
+  {
+   "case": "G21",
+   "set": "blind5",
+   "group": "家人病史",
+   "field": "hasMedicalHistory",
+   "want": "false",
+   "got": "false",
+   "ok": true
+  },
+  {
+   "case": "G22",
+   "set": "blind5",
+   "group": "更正",
+   "field": "age",
+   "want": "56",
+   "got": "56",
+   "ok": true
+  },
+  {
+   "case": "G23",
+   "set": "blind5",
+   "group": "更正",
+   "field": "weightKg",
+   "want": "73",
+   "got": "73",
+   "ok": true
+  },
+  {
+   "case": "G24",
+   "set": "blind5",
+   "group": "更正",
+   "field": "diseases",
+   "want": "（无）",
+   "got": "糖尿病",
+   "ok": false
+  },
+  {
+   "case": "G25",
+   "set": "blind5",
+   "group": "更正",
+   "field": "smoking",
+   "want": "是",
+   "got": "否",
+   "ok": false
+  },
+  {
+   "case": "G26",
+   "set": "blind5",
+   "group": "更正",
+   "field": "tiRadsGrade",
+   "want": "3",
+   "got": "3",
+   "ok": true
+  },
+  {
+   "case": "G26",
+   "set": "blind5",
+   "group": "更正",
+   "field": "diseases",
+   "want": "甲状腺结节",
+   "got": "甲状腺结节",
+   "ok": true
+  },
+  {
+   "case": "G27",
+   "set": "blind5",
+   "group": "更正",
+   "field": "systolicBp",
+   "want": "142",
+   "got": "142",
+   "ok": true
+  },
+  {
+   "case": "G27",
+   "set": "blind5",
+   "group": "更正",
+   "field": "diastolicBp",
+   "want": "88",
+   "got": "88",
+   "ok": true
+  },
+  {
+   "case": "G28",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "hbvStatus",
+   "want": "大三阳",
+   "got": "大三阳",
+   "ok": true
+  },
+  {
+   "case": "G28",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "liverFunctionNormal",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G28",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "diseases",
+   "want": "乙肝",
+   "got": "乙肝",
+   "ok": true
+  },
+  {
+   "case": "G28",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "diseases",
+   "want": "（无）",
+   "got": "不明原因肝功能异常",
+   "ok": false
+  },
+  {
+   "case": "G29",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "tiRadsGrade",
+   "want": "4",
+   "got": "4",
+   "ok": true
+  },
+  {
+   "case": "G29",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "noduleMaxDiameterMm",
+   "want": "9",
+   "got": "9",
+   "ok": true
+  },
+  {
+   "case": "G29",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "diseases",
+   "want": "甲状腺结节",
+   "got": "甲状腺结节",
+   "ok": true
+  },
+  {
+   "case": "G30",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "liverFunctionNormal",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G30",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "diseaseSeverity",
+   "want": "轻度",
+   "got": "轻度",
+   "ok": true
+  },
+  {
+   "case": "G30",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "diseases",
+   "want": "脂肪肝",
+   "got": "脂肪肝",
+   "ok": true
+  },
+  {
+   "case": "G31",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "onMedication",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G31",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "systolicBp",
+   "want": "135",
+   "got": "135",
+   "ok": true
+  },
+  {
+   "case": "G31",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "diastolicBp",
+   "want": "85",
+   "got": "85",
+   "ok": true
+  },
+  {
+   "case": "G31",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "diagnosisYears",
+   "want": "7",
+   "got": "7",
+   "ok": true
+  },
+  {
+   "case": "G31",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "diseases",
+   "want": "高血压",
+   "got": "高血压",
+   "ok": true
+  },
+  {
+   "case": "G32",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "onMedication",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G32",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "fastingGlucose",
+   "want": "9.1",
+   "got": "9.1",
+   "ok": true
+  },
+  {
+   "case": "G32",
+   "set": "blind5",
+   "group": "疾病指标",
+   "field": "diseases",
+   "want": "糖尿病",
+   "got": "糖尿病",
+   "ok": true
+  },
+  {
+   "case": "G33",
+   "set": "blind5",
+   "group": "用药",
+   "field": "onMedication",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G33",
+   "set": "blind5",
+   "group": "用药",
+   "field": "diseases",
+   "want": "高血压",
+   "got": "高血压",
+   "ok": true
+  },
+  {
+   "case": "G34",
+   "set": "blind5",
+   "group": "用药",
+   "field": "onMedication",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G34",
+   "set": "blind5",
+   "group": "用药",
+   "field": "diseases",
+   "want": "甲状腺功能减退",
+   "got": "甲状腺功能减退",
+   "ok": true
+  },
+  {
+   "case": "G35",
+   "set": "blind5",
+   "group": "用药",
+   "field": "onMedication",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G35",
+   "set": "blind5",
+   "group": "用药",
+   "field": "diseases",
+   "want": "高血脂",
+   "got": "高血脂",
+   "ok": true
+  },
+  {
+   "case": "G36",
+   "set": "blind5",
+   "group": "用药",
+   "field": "onMedication",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G36",
+   "set": "blind5",
+   "group": "用药",
+   "field": "diseases",
+   "want": "慢性胃炎",
+   "got": "慢性胃炎",
+   "ok": true
+  },
+  {
+   "case": "G37",
+   "set": "blind5",
+   "group": "职业",
+   "field": "occupationClass",
+   "want": "6",
+   "got": "6",
+   "ok": true
+  },
+  {
+   "case": "G38",
+   "set": "blind5",
+   "group": "职业",
+   "field": "occupationClass",
+   "want": "1",
+   "got": "（无）",
+   "ok": false
+  },
+  {
+   "case": "G39",
+   "set": "blind5",
+   "group": "职业",
+   "field": "occupationClass",
+   "want": "5",
+   "got": "（无）",
+   "ok": false
+  },
+  {
+   "case": "G40",
+   "set": "blind5",
+   "group": "职业",
+   "field": "occupationClass",
+   "want": "3",
+   "got": "3",
+   "ok": true
+  },
+  {
+   "case": "G41",
+   "set": "blind5",
+   "group": "职业",
+   "field": "occupationClass",
+   "want": "2",
+   "got": "2",
+   "ok": true
+  },
+  {
+   "case": "G42",
+   "set": "blind5",
+   "group": "多疾病",
+   "field": "onMedication",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G42",
+   "set": "blind5",
+   "group": "多疾病",
+   "field": "diseases",
+   "want": "高血压",
+   "got": "高血压",
+   "ok": true
+  },
+  {
+   "case": "G42",
+   "set": "blind5",
+   "group": "多疾病",
+   "field": "diseases",
+   "want": "高血脂",
+   "got": "高血脂",
+   "ok": true
+  },
+  {
+   "case": "G43",
+   "set": "blind5",
+   "group": "多疾病",
+   "field": "diseases",
+   "want": "胆结石",
+   "got": "胆结石",
+   "ok": true
+  },
+  {
+   "case": "G43",
+   "set": "blind5",
+   "group": "多疾病",
+   "field": "diseases",
+   "want": "肾结石",
+   "got": "肾结石",
+   "ok": true
+  },
+  {
+   "case": "G43",
+   "set": "blind5",
+   "group": "多疾病",
+   "field": "diseases",
+   "want": "乳腺结节",
+   "got": "乳腺结节",
+   "ok": true
+  },
+  {
+   "case": "G44",
+   "set": "blind5",
+   "group": "多疾病",
+   "field": "diseaseSeverity",
+   "want": "中度",
+   "got": "中度",
+   "ok": true
+  },
+  {
+   "case": "G44",
+   "set": "blind5",
+   "group": "多疾病",
+   "field": "diseases",
+   "want": "糖尿病",
+   "got": "糖尿病",
+   "ok": true
+  },
+  {
+   "case": "G44",
+   "set": "blind5",
+   "group": "多疾病",
+   "field": "diseases",
+   "want": "脂肪肝",
+   "got": "脂肪肝",
+   "ok": true
+  },
+  {
+   "case": "G45",
+   "set": "blind5",
+   "group": "怀孕",
+   "field": "age",
+   "want": "28",
+   "got": "28",
+   "ok": true
+  },
+  {
+   "case": "G45",
+   "set": "blind5",
+   "group": "怀孕",
+   "field": "gender",
+   "want": "女",
+   "got": "女",
+   "ok": true
+  },
+  {
+   "case": "G45",
+   "set": "blind5",
+   "group": "怀孕",
+   "field": "weightKg",
+   "want": "63",
+   "got": "63",
+   "ok": true
+  },
+  {
+   "case": "G45",
+   "set": "blind5",
+   "group": "怀孕",
+   "field": "isPregnant",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G45",
+   "set": "blind5",
+   "group": "怀孕",
+   "field": "pregnancyComplications",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G45",
+   "set": "blind5",
+   "group": "怀孕",
+   "field": "diseases",
+   "want": "妊娠",
+   "got": "妊娠",
+   "ok": true
+  },
+  {
+   "case": "G46",
+   "set": "blind5",
+   "group": "怀孕",
+   "field": "age",
+   "want": "30",
+   "got": "30",
+   "ok": true
+  },
+  {
+   "case": "G46",
+   "set": "blind5",
+   "group": "怀孕",
+   "field": "gender",
+   "want": "女",
+   "got": "女",
+   "ok": true
+  },
+  {
+   "case": "G46",
+   "set": "blind5",
+   "group": "怀孕",
+   "field": "isPregnant",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G46",
+   "set": "blind5",
+   "group": "怀孕",
+   "field": "diseases",
+   "want": "妊娠",
+   "got": "妊娠",
+   "ok": true
+  },
+  {
+   "case": "G47",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "age",
+   "want": "34",
+   "got": "34",
+   "ok": true
+  },
+  {
+   "case": "G47",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "gender",
+   "want": "女",
+   "got": "女",
+   "ok": true
+  },
+  {
+   "case": "G47",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "occupationClass",
+   "want": "1",
+   "got": "1",
+   "ok": true
+  },
+  {
+   "case": "G47",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "heightCm",
+   "want": "164",
+   "got": "164",
+   "ok": true
+  },
+  {
+   "case": "G47",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "weightKg",
+   "want": "53",
+   "got": "53",
+   "ok": true
+  },
+  {
+   "case": "G47",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "smoking",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G47",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "drinking",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G47",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "hasMedicalHistory",
+   "want": "false",
+   "got": "false",
+   "ok": true
+  },
+  {
+   "case": "G48",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "age",
+   "want": "61",
+   "got": "61",
+   "ok": true
+  },
+  {
+   "case": "G48",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "gender",
+   "want": "男",
+   "got": "男",
+   "ok": true
+  },
+  {
+   "case": "G48",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "occupationClass",
+   "want": "1",
+   "got": "1",
+   "ok": true
+  },
+  {
+   "case": "G48",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "heightCm",
+   "want": "170",
+   "got": "170",
+   "ok": true
+  },
+  {
+   "case": "G48",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "weightKg",
+   "want": "66",
+   "got": "66",
+   "ok": true
+  },
+  {
+   "case": "G48",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "smoking",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G48",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "drinking",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G48",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "onMedication",
+   "want": "是",
+   "got": "是",
+   "ok": true
+  },
+  {
+   "case": "G48",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "hasComplications",
+   "want": "否",
+   "got": "否",
+   "ok": true
+  },
+  {
+   "case": "G48",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "systolicBp",
+   "want": "150",
+   "got": "150",
+   "ok": true
+  },
+  {
+   "case": "G48",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "diastolicBp",
+   "want": "90",
+   "got": "90",
+   "ok": true
+  },
+  {
+   "case": "G48",
+   "set": "blind5",
+   "group": "逐句回答",
+   "field": "diseases",
+   "want": "高血压",
+   "got": "高血压",
+   "ok": true
+  }
+ ]
+}

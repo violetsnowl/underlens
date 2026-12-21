@@ -255,8 +255,9 @@ export function mergeExtractedDiseases(
   const merged = new Set<string>();
 
   const pushTerm = (raw: string) => {
-    const cleaned = raw.trim();
-    if (!cleaned || isLifestyleDiseaseTerm(cleaned)) return;
+    // 模型有时把“乙肝小三阳”整个当成病名；大小三阳另有字段
+    const cleaned = raw.trim().replace(/[（(]?[大小]三阳[）)]?$/, '') || '乙肝';
+    if (!raw.trim() || isLifestyleDiseaseTerm(cleaned)) return;
 
     const normalized = normalizeDiseaseName(cleaned);
     if (!normalized || isLifestyleDiseaseTerm(normalized)) return;
@@ -290,5 +291,7 @@ export function mergeExtractedDiseases(
     }
   }
 
-  return Array.from(merged);
+  // 已经有“甲状腺结节”时，单说的“结节”是同一处
+  const names = Array.from(merged);
+  return names.filter((d) => !/^(?:结节|囊肿|息肉)$/.test(d) || !names.some((o) => o !== d && o.endsWith(d)));
 }

@@ -1,0 +1,46 @@
+抽取方式：qwen3.8-flash（大模型）+ 本地规则底盘；用例 40 条
+合计 118/135 = 87.4%
+blind4 组 118/135 = 87.4%
+
+按字段：
+  age                      10/10 = 100.0%
+  gender                   6/8 = 75.0%
+  occupationClass          6/10 = 60.0%
+  heightCm                 10/10 = 100.0%
+  weightKg                 10/10 = 100.0%
+  smoking                  8/8 = 100.0%
+  drinking                 7/7 = 100.0%
+  hasMedicalHistory        3/4 = 75.0%
+  onMedication             8/8 = 100.0%
+  hasComplications         2/4 = 50.0%
+  systolicBp               5/5 = 100.0%
+  diastolicBp              5/5 = 100.0%
+  fastingGlucose           4/4 = 100.0%
+  tiRadsGrade              2/2 = 100.0%
+  noduleMaxDiameterMm      2/2 = 100.0%
+  hbvStatus                1/2 = 50.0%
+  liverFunctionNormal      1/1 = 100.0%
+  diseaseSeverity          3/3 = 100.0%
+  diagnosisYears           1/2 = 50.0%
+  isPregnant               2/2 = 100.0%
+  pregnancyComplications   1/1 = 100.0%
+  diseases                 21/27 = 77.8%
+
+抽错的：
+  F02【一句话说全】occupationClass：应为 1，抽到 （无）
+  F04【一句话说全】occupationClass：应为 1，抽到 （无）
+  F05【一句话说全】gender：应为 男，抽到 （无）
+  F15【家人病史】diseases：应为 （无），抽到 糖尿病
+  F16【家人病史】hbvStatus：应为 （无），抽到 阴性
+  F17【家人病史】hasMedicalHistory：应为 false，抽到 true
+  F17【家人病史】diseases：应为 （无），抽到 除甲癌外的恶性肿瘤
+  F21【更正】diseases：应为 高尿酸血症，抽到 （无）
+  F22【疾病指标】diseases：应为 （无），抽到 结节
+  F29【用药】diagnosisYears：应为 （无），抽到 1
+  F32【职业】occupationClass：应为 2，抽到 （无）
+  F33【职业】occupationClass：应为 3，抽到 2
+  F37【怀孕】gender：应为 女，抽到 （无）
+  F37【怀孕】hasComplications：应为 （无），抽到 否
+  F38【怀孕】diseases：应为 妊娠，抽到 （无）
+  F39【逐句回答】hasComplications：应为 否，抽到 （无）
+  F39【逐句回答】diseases：应为 高血压，抽到 （无）

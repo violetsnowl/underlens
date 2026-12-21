@@ -113,6 +113,13 @@ export function buildReportSections(
         p.status,
       ]),
     });
+  } else if (audit) {
+    // 没有风险点也要写明，审核人员才知道是查过了，不是漏了
+    sections.push({
+      kind: 'grid',
+      title: '风险点标注',
+      rows: [['标注结果', '客户告知的信息中，没有需要标注的疾病或异常指标。']],
+    });
   }
 
   const reasons = audit?.transferItems.map((t) => t.text) ?? [];

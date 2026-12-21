@@ -1,4 +1,5 @@
 import { evaluateClause } from './clauseEval';
+import { collectRuleDiseaseNames, detectDiseases } from './diseaseMentions';
 import { fieldLabel, listFactEntries, type FactEntry } from './factEntries';
 import { calculateHypertensionGrade, normalizeDiseaseName } from './normalizer';
 import { assessRule, diseasesTargetedByRule, indicatorFieldsOf, simplifyMissingFields } from './ruleAssociation';
@@ -356,11 +357,17 @@ export function assessRisks(params: {
 
   // 体检报告里的阳性异常：已由疾病或 BMI 处理的不重复列
   const handled = new Set([...facts.diseases, ...matchedRules.flatMap((h) => h.relatedDiseases || [])]);
+  const ruleDiseases = facts.rawAnomalies?.length ? collectRuleDiseaseNames(activeRules) : [];
   for (const raw of facts.rawAnomalies || []) {
     const term = raw.trim();
     if (!term || handled.has(term) || handled.has(normalizeDiseaseName(term))) continue;
     if (facts.bmi !== undefined && (isBmiDescriptiveTerm(term) || term.includes('超重') || term.includes('肥胖'))) continue;
     if (['脂肪肝', '高血压'].some((d) => term.includes(d) && handled.has(d))) continue;
+    // “甲状腺结节，TI-RADS 3 类，最大径 8 mm”说的就是已登记的甲状腺结节
+    const named = detectDiseases(term, ruleDiseases).map(normalizeDiseaseName);
+    if (named.length > 0 && named.every((d) => handled.has(d))) continue;
+    // 血压数值由血压规则和“指标异常未告知”的检查负责
+    if (facts.systolicBp !== undefined && /^(?:收缩压|舒张压|血压)[^，,。；;]*$/.test(term)) continue;
     if (isHarmlessByRule(term, activeRules)) {
       riskPoints.push({ subject: term, data: ['体检报告检出'], ruleCodes: [], outcome: '不影响结论', status: '已确认' });
       continue;

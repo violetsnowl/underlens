@@ -359,4 +359,64 @@ describe('AI 客户端安全防线、思考模型兼容与模型拉取', () => {
     const kept = await talkToModel({ diseases: ['高血压'], removedDiseases: ['高血压'] }, '高血压还在吃药', before);
     expect(kept.facts.diseases).toContain('高血压');
   });
+
+  it('客户单答“没有”时，不会把已登记的疾病撤掉；上一问会一并告诉模型', async () => {
+    const before = mergeCustomerFacts(createInitialFacts(), { diseases: ['高血压'], onMedication: '是' });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      mockJsonResponse({ choices: [{ message: { content: '{"removedDiseases":["高血压"],"hasMedicalHistory":false}' } }] })
+    );
+    const { factsPatch } = await extractSlotsWithProvider({
+      profile: makeProfile(), offlineFallbackEnabled: true, userText: '没有', currentFacts: before, productName: '定期寿险家庭版', rules: ALL_RULES,
+      lastQuestion: '是否有并发症？',
+    });
+    expect(mergeCustomerFacts(before, factsPatch)).toMatchObject({ diseases: ['高血压'], hasMedicalHistory: true });
+    expect(String(fetchSpy.mock.calls.at(-1)![1]!.body)).toContain('是否有并发症？');
+  });
+
+  async function readExam(reply: unknown, text: string) {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(mockJsonResponse({ choices: [{ message: { content: JSON.stringify(reply) } }] }));
+    return extractExamReportWithProvider({
+      profile: makeProfile(), offlineFallbackEnabled: true, fileName: 'r.png', extractedPdfText: text, pageImagesBase64: [], rules: ALL_RULES,
+    });
+  }
+
+  it('报告里的结节分级和大小会带进案件，同一处异常不再重复报“未收录”', async () => {
+    const { factsPatch } = await readExam(
+      { diseases: ['甲状腺结节'], tiRadsGrade: 3, noduleMaxDiameterMm: 8, diseaseSeverity: '轻度', rawAnomalies: ['甲状腺结节，TI-RADS 3 类，最大径 8 mm'] },
+      ''
+    );
+    expect(factsPatch).toMatchObject({ diseases: ['甲状腺结节'], tiRadsGrade: 3, noduleMaxDiameterMm: 8 });
+    expect(factsPatch.diseaseSeverity).toBeUndefined();
+    const facts = mergeCustomerFacts(createInitialFacts(), { ...factsPatch, age: 35, gender: '女', occupationClass: 1, heightCm: 163, weightKg: 55, smoking: '否', drinking: '否' });
+    const decision = evaluateUnderwriting({ productType: '重疾险', facts, rules: ALL_RULES });
+    expect(decision.finalConclusion).toBe('除外责任');
+    expect(decision.transferToHuman).toBe(false);
+  });
+
+  it('报告里没有查出疾病时，不采用模型给的服药、并发症和分级', async () => {
+    const { factsPatch } = await readExam({ heightCm: 170, diseases: [], onMedication: '否', hasComplications: '否', tiRadsGrade: 1, rawAnomalies: [] }, '身高 170');
+    expect(factsPatch).toMatchObject({ heightCm: 170 });
+    for (const key of ['onMedication', 'hasComplications', 'tiRadsGrade'] as const) expect(factsPatch[key]).toBeUndefined();
+  });
+
+  it('上传的不是体检报告时直说没读到，不写成解析完成', async () => {
+    expect((await readExam({ diseases: [], rawAnomalies: [], examHighlights: [] }, '')).reviewNotice).toContain('没有读到体检信息');
+    expect((await readExam({ heightCm: 170 }, '')).reviewNotice).toBeUndefined();
+  });
+
+  it('报告同时写了已登记疾病和规则库没有的异常时，后者仍转人工', () => {
+    const facts = mergeCustomerFacts(createInitialFacts(), {
+      age: 35, gender: '女', occupationClass: 1, heightCm: 163, weightKg: 55, smoking: '否', drinking: '否',
+      diseases: ['甲状腺结节'], tiRadsGrade: 3, noduleMaxDiameterMm: 8, rawAnomalies: ['甲状腺结节', '胰腺回声增强'],
+    });
+    const decision = evaluateUnderwriting({ productType: '重疾险', facts, rules: ALL_RULES });
+    expect(decision.transferToHuman).toBe(true);
+    expect(decision.transferReasons.join()).toContain('胰腺回声增强');
+  });
+
+  it('职业类别以项目的职业表为准，家人的病不算本人的', async () => {
+    const { facts } = await talkToModel({ occupationName: '护士', occupationClass: 2, diseases: [] }, '我是护士，我妈有糖尿病，我查过血糖没事');
+    expect(facts.occupationClass).toBe(3);
+    expect(facts.diseases).toEqual([]);
+  });
 });

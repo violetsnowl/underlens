@@ -4,7 +4,7 @@
  * 离线抽取：  npx vite-node scripts/eval_extraction.ts
  * 真实大模型：先设置环境变量 DASHSCOPE_API_KEY，再运行
  *             npx vite-node scripts/eval_extraction.ts -- --llm
- * 只跑某一组：加 --set=blind3（或 dev、holdout、blind、blind2）；结果另存：加 --out=文件路径
+ * 只跑某一组：加 --set=blind5（或 dev、holdout、blind、blind2、blind3、blind4）；结果另存：加 --out=文件路径
  *
  * 计分：标准答案里的每个字段算一项（疾病每种各算一项），抽对得分；
  *       答案里没有、却被抽出来的字段算一项错误（凭空多出）。准确率 = 抽对项 ÷ 总项数。
@@ -24,7 +24,7 @@ import { extractSlotsWithProvider } from '../src/services/aiClient';
 
 interface EvalCase {
   id: string;
-  set: 'dev' | 'holdout' | 'blind' | 'blind2' | 'blind3';
+  set: 'dev' | 'holdout' | 'blind' | 'blind2' | 'blind3' | 'blind4' | 'blind5';
   group: string;
   turns: string[];
   expect: Record<string, unknown>;
@@ -57,13 +57,16 @@ async function runCase(c: EvalCase, profile: AiProviderProfile | null): Promise<
   let facts = createInitialFacts();
   let state = createInitialDialogState();
   let remote = profile !== null;
+  let lastQuestion: string | undefined;
   for (const [i, text] of c.turns.entries()) {
     const extracted = await extractSlotsWithProvider({
-      profile, offlineFallbackEnabled: true, userText: text, currentFacts: facts, productName: '安心健康保2024', rules,
+      profile, offlineFallbackEnabled: true, userText: text, currentFacts: facts, productName: '安心健康保2024', rules, lastQuestion,
     });
     if (profile && !extracted.usedRemoteAi) remote = false;
     facts = mergeCustomerFacts(facts, { ...extracted.factsPatch, ...bindPendingYesNoAnswer(text, state) });
-    state = computeNextDialogAction({ productType: '健康险', facts, state, turnCount: i + 1, rules }).nextState;
+    const next = computeNextDialogAction({ productType: '健康险', facts, state, turnCount: i + 1, rules });
+    state = next.nextState;
+    lastQuestion = next.assistantPrompt;
   }
   return { facts, remote };
 }
@@ -100,7 +103,7 @@ const rate = (xs: Item[]) => `${xs.filter((x) => x.ok).length}/${xs.length} = ${
 const lines = [`抽取方式：${profile ? `${profile.chatModel}（大模型）+ 本地规则底盘` : '本地离线抽取'}；用例 ${all.length} 条`];
 if (fallback) lines.push(`注意：${fallback} 条用例有调用失败、退回本地抽取的轮次，大模型成绩不完整`);
 lines.push(`合计 ${rate(items)}`);
-for (const s of ['dev', 'holdout', 'blind', 'blind2', 'blind3']) if (items.some((i) => i.set === s)) lines.push(`${s} 组 ${rate(items.filter((i) => i.set === s))}`);
+for (const s of ['dev', 'holdout', 'blind', 'blind2', 'blind3', 'blind4', 'blind5']) if (items.some((i) => i.set === s)) lines.push(`${s} 组 ${rate(items.filter((i) => i.set === s))}`);
 lines.push('', '按字段：');
 for (const f of [...TRACKED, 'diseases']) {
   const xs = items.filter((i) => i.field === f);

@@ -1,0 +1,70 @@
+抽取方式：本地离线抽取；用例 40 条
+合计 93/134 = 69.4%
+blind4 组 93/134 = 69.4%
+
+按字段：
+  age                      8/10 = 80.0%
+  gender                   4/8 = 50.0%
+  occupationClass          6/10 = 60.0%
+  heightCm                 6/10 = 60.0%
+  weightKg                 10/10 = 100.0%
+  smoking                  6/8 = 75.0%
+  drinking                 4/7 = 57.1%
+  hasMedicalHistory        2/4 = 50.0%
+  onMedication             5/8 = 62.5%
+  hasComplications         1/4 = 25.0%
+  systolicBp               4/5 = 80.0%
+  diastolicBp              4/5 = 80.0%
+  fastingGlucose           3/4 = 75.0%
+  tiRadsGrade              1/2 = 50.0%
+  noduleMaxDiameterMm      2/2 = 100.0%
+  hbvStatus                1/1 = 100.0%
+  liverFunctionNormal      1/1 = 100.0%
+  diseaseSeverity          3/3 = 100.0%
+  diagnosisYears           1/1 = 100.0%
+  isPregnant               0/2 = 0.0%
+  pregnancyComplications   0/1 = 0.0%
+  diseases                 21/28 = 75.0%
+
+抽错的：
+  F01【一句话说全】drinking：应为 是，抽到 （无）
+  F02【一句话说全】occupationClass：应为 1，抽到 （无）
+  F02【一句话说全】smoking：应为 否，抽到 （无）
+  F02【一句话说全】drinking：应为 否，抽到 （无）
+  F02【一句话说全】hasComplications：应为 否，抽到 （无）
+  F03【一句话说全】age：应为 47，抽到 （无）
+  F03【一句话说全】gender：应为 男，抽到 （无）
+  F03【一句话说全】occupationClass：应为 5，抽到 （无）
+  F03【一句话说全】heightCm：应为 175，抽到 （无）
+  F03【一句话说全】smoking：应为 是，抽到 （无）
+  F03【一句话说全】drinking：应为 否，抽到 （无）
+  F04【一句话说全】occupationClass：应为 1，抽到 （无）
+  F04【一句话说全】heightCm：应为 167，抽到 （无）
+  F05【一句话说全】gender：应为 男，抽到 （无）
+  F07【口语数字】systolicBp：应为 162，抽到 （无）
+  F07【口语数字】diastolicBp：应为 101，抽到 （无）
+  F08【口语数字】age：应为 40，抽到 （无）
+  F09【口语数字】heightCm：应为 172，抽到 （无）
+  F10【口语数字】fastingGlucose：应为 6.9，抽到 （无）
+  F11【否定】hasMedicalHistory：应为 false，抽到 （无）
+  F15【家人病史】diseases：应为 （无），抽到 糖尿病
+  F16【家人病史】diseases：应为 （无），抽到 乙肝
+  F17【家人病史】hasMedicalHistory：应为 false，抽到 true
+  F17【家人病史】diseases：应为 （无），抽到 除甲癌外的恶性肿瘤
+  F18【更正】heightCm：应为 163，抽到 165
+  F21【更正】diseases：应为 高尿酸血症，抽到 （无）
+  F22【疾病指标】diseases：应为 甲状腺结节，抽到 （无）
+  F22【疾病指标】diseases：应为 （无），抽到 结节
+  F25【疾病指标】tiRadsGrade：应为 4，抽到 （无）
+  F27【用药】onMedication：应为 是，抽到 （无）
+  F28【用药】onMedication：应为 否，抽到 （无）
+  F32【职业】occupationClass：应为 2，抽到 （无）
+  F37【怀孕】gender：应为 女，抽到 （无）
+  F37【怀孕】hasComplications：应为 （无），抽到 否
+  F37【怀孕】isPregnant：应为 是，抽到 （无）
+  F37【怀孕】pregnancyComplications：应为 否，抽到 （无）
+  F38【怀孕】gender：应为 女，抽到 （无）
+  F38【怀孕】isPregnant：应为 是，抽到 （无）
+  F38【怀孕】diseases：应为 妊娠，抽到 （无）
+  F39【逐句回答】onMedication：应为 是，抽到 （无）
+  F39【逐句回答】hasComplications：应为 否，抽到 （无）
