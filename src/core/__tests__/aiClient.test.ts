@@ -391,6 +391,25 @@ describe('AI 客户端安全防线、思考模型兼容与模型拉取', () => {
     const decision = evaluateUnderwriting({ productType: '重疾险', facts, rules: ALL_RULES });
     expect(decision.finalConclusion).toBe('除外责任');
     expect(decision.transferToHuman).toBe(false);
+
+    // 演示样本 2 实测：模型有时把参考范围和箭头一起抄进来，仍是同一条血压读数
+    const bp = await readExam(
+      {
+        diseases: ['高血压'], systolicBp: 160, diastolicBp: 100, onMedication: '是', hasComplications: '否',
+        rawAnomalies: [
+          '体重指数（BMI）28.1，参考范围18.5-23.9，提示↑', '收缩压 160 mmHg，参考范围90-139，提示↑',
+          '舒张压 100 mmHg，参考范围60-89，提示↑', '高血压 2 级（160/100 mmHg），正在服药，无并发症', '体重指数偏高',
+        ],
+      },
+      ''
+    );
+    const bpFacts = mergeCustomerFacts(createInitialFacts(), { ...bp.factsPatch, age: 38, gender: '男', occupationClass: 1, heightCm: 182, weightKg: 93, smoking: '否', drinking: '否' });
+    const bpDecision = evaluateUnderwriting({ productType: '寿险', facts: bpFacts, rules: ALL_RULES });
+    expect(bpDecision).toMatchObject({ finalConclusion: '加费承保', extraRateTotal: 20, transferToHuman: false, unmatchedAnomalies: [] });
+
+    const sugar = '空腹血糖 6.6 mmol/L，参考范围3.9-6.1，提示↑';
+    const sugarFacts = mergeCustomerFacts(bpFacts, { diseases: ['糖尿病'], fastingGlucose: 6.6, rawAnomalies: [sugar] });
+    expect(evaluateUnderwriting({ productType: '寿险', facts: sugarFacts, rules: ALL_RULES }).unmatchedAnomalies).not.toContain(sugar);
   });
 
   it('报告里没有查出疾病时，不采用模型给的服药、并发症和分级', async () => {
@@ -412,6 +431,13 @@ describe('AI 客户端安全防线、思考模型兼容与模型拉取', () => {
     const decision = evaluateUnderwriting({ productType: '重疾险', facts, rules: ALL_RULES });
     expect(decision.transferToHuman).toBe(true);
     expect(decision.transferReasons.join()).toContain('胰腺回声增强');
+
+    // 血压、血糖读数后面夹带了别的病，或者血压偏低，都不能当成普通读数略过
+    const reading = { ...facts, systolicBp: 160, diastolicBp: 100, fastingGlucose: 6.6, diseases: ['高血压'] };
+    for (const text of ['血压 160/100 mmHg，左心室肥厚', '收缩压 160 mmHg，提示左心室肥厚', '收缩压 85 mmHg，参考范围90-139，提示↓', '空腹血糖受损 6.6 mmol/L']) {
+      const kept = evaluateUnderwriting({ productType: '寿险', facts: { ...reading, rawAnomalies: [text] }, rules: ALL_RULES });
+      expect(kept.unmatchedAnomalies, text).toEqual([text]);
+    }
   });
 
   it('职业类别以项目的职业表为准，家人的病不算本人的', async () => {
